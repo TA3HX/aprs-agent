@@ -937,7 +937,7 @@ APRS-Agent is built on three contributions (also in [CREDITS.md](CREDITS.md)):
 
 **[TA3EKM](https://github.com/ArdaYalinOzkan)** — the bidirectional [AI Gateway](https://github.com/ArdaYalinOzkan/aprs-ai-gateway). A station that could answer, and not merely report, is what turned this project from a one-way logger into a two-way service; it is the hinge the architecture turns on, and every extension added afterwards follows that pattern.
 
-**[TA3HX](https://github.com/TA3HRJ)** (formerly TA3HRJ) — the original concept, the Python port, and the work since: the desktop and web interfaces, station intelligence, the silence map and its incident response, RF propagation tracking, and the Telegram, WhatsApp, Bluesky and IMAP extensions.
+**[TA3HX](https://github.com/TA3HX)** (formerly TA3HRJ) — the original concept, the Python port, and the work since: the desktop and web interfaces, station intelligence, the silence map and its incident response, RF propagation tracking, and the Telegram, WhatsApp, Bluesky and IMAP extensions.
 
 ---
 
