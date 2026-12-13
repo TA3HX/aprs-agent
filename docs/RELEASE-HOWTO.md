@@ -61,13 +61,13 @@ breaks every 32-bit user silently:
 C:\Python313-32\python.exe -c "import platform; print(platform.architecture()[0])"
 ```
 
-Then zip **two of the three target folders and four files from the repository
+Then zip **two of the three target folders and five files from the repository
 root** as `aprs-agent-vX.Y.Z.zip`, with the folders at the archive root rather
 than under `dist/`:
 
 ```
 dist/aprs-agent  dist/aprs-agent-web
-README.md  LICENSE  HELP.html  aprsconfig.toml.template
+README.md  LICENSE  CREDITS.md  HELP.html  aprsconfig.toml.template
 ```
 
 **The Desktop GUI is not in this archive.** It was dropped at v3.2.97 — its own
@@ -75,10 +75,12 @@ release line is `v2.8.3-desktop-final` — and this file said "three folders"
 until 2026-08-31, a month after the thing it described had stopped being true.
 The published v3.2.97 archive is the authority: two folders, 240 files.
 
-The four root files are easy to miss — zipping `dist/` alone produces an
+The five root files are easy to miss — zipping `dist/` alone produces an
 archive that looks complete and ships **without the licence text**, which is
 what happened on the first attempt at v3.2.97 (F-2026-08-27-01). MIT requires
-the licence to accompany the distribution.
+the licence to accompany the distribution. `CREDITS.md` joined them on
+2026-12-13, when the contribution paragraphs moved out of `LICENSE` so that
+GitHub detects it as MIT; leave it out and the archive drops the credits.
 
 **Before publishing, diff the archive against the last published one.** Not by
 eye:

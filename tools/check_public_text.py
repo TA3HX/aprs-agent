@@ -8,7 +8,7 @@ history ("before they did, no gate ever reached...", figures from a single
 day's feed), the config template quoted a finding id, and an internal note
 about a past README decision sat in docs/ as if it were documentation.
 
-The project's authors are credited by name and link in the README, LICENSE
+The project's authors are credited by name and link in the README, CREDITS.md
 and About box on purpose. That is not what (1) is for.
 
 What must hold:
@@ -20,8 +20,8 @@ What must hold:
      of one to four consecutive words is tested, which catches "Name
      Surname", "NameSurname" and a URL path alike. To add one:
          python tools/check_public_text.py --hash "Name Surname"
-  2. the files written for users - README.md, HELP.html, LICENSE and
-     aprsconfig.toml.template - carry no internal
+  2. the files written for users - README.md, HELP.html, LICENSE, CREDITS.md
+     and aprsconfig.toml.template - carry no internal
      markers: finding ids (F-YYYY-MM-DD-NN), the project's working notes by
      name, server paths and hosts of the live instance, or the assistant
   3. no README line is a wall: a feature row past 2,000 characters is where
@@ -54,7 +54,7 @@ _PRIVATE = {
 
 # static/index.html is left out of the marker test: its finding ids sit in
 # JS and HTML comments, read by whoever edits the page, as in the Python.
-_USER_FACING = ["README.md", "HELP.html", "LICENSE", "aprsconfig.toml.template"]
+_USER_FACING = ["README.md", "HELP.html", "LICENSE", "CREDITS.md", "aprsconfig.toml.template"]
 
 _INTERNAL = [
     (r"\bF-20\d\d-\d\d-\d\d-\d\d\b|\bF-\d\d\b", "a finding id"),

@@ -921,6 +921,7 @@ aprs-agent/
 ├── aprs-symbols-24-2.png        # APRS symbol sprites — overlay characters
 ├── HELP.html                    # User guide (bilingual EN/TR)
 ├── requirements.txt             # Python dependencies
+├── CREDITS.md                   # The three contributions the project is built on
 └── LICENSE                      # MIT License
 ```
 
@@ -930,7 +931,7 @@ aprs-agent/
 
 MIT License — see [LICENSE](LICENSE) file.
 
-APRS-Agent is built on three contributions:
+APRS-Agent is built on three contributions (also in [CREDITS.md](CREDITS.md)):
 
 **TA3PKS** — the original Rust implementation and its extension system: the Extension interface, the registry, the extension server, and the own-writer channel that lets an extension transmit without having been spoken to first. The first logger, beacon, Twitter and email extensions are that work too. The Python port kept the design unchanged, and every extension written since plugs into it.
 
