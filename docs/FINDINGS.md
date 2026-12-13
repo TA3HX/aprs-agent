@@ -10500,3 +10500,26 @@ made. Reporting the IPv6 drops to the hosting provider is the operator's
 call.
 
 **Check:** `check_ip_family.py`, fails 6 ways on v3.3.48.
+
+## F-2026-12-13-01 — GitHub did not recognise the licence as MIT
+
+**Seen:** on 2026-12-13 the GitHub API gave `license.spdx_id`
+`NOASSERTION` for the repository. `LICENSE` held the MIT text with
+three contribution paragraphs (about 170 words) between the copyright
+line and the permission notice. GitHub compares the file with the MIT
+template, and the extra prose kept it from matching.
+
+**Change:** the paragraphs moved word for word to `CREDITS.md`, and
+`LICENSE` is now the copyright line plus the MIT text. README links
+`CREDITS.md`, the release archive and `check_public_text` include it,
+and `.dockerignore` treats it like `LICENSE`. The API gave `MIT` within
+a minute of the push (commit cffb2e7).
+
+**Cost:** someone who reads only `LICENSE` no longer sees the credits
+there. They are in `CREDITS.md`, in the README's License section and in
+the About panel. A Windows archive built without `CREDITS.md` would
+carry no credits.
+
+**Check:** `check_license_credits.py` fails 3 ways on the previous tree:
+`LICENSE` not plain MIT, `CREDITS.md` missing, release file list without
+it.
