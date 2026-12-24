@@ -15,13 +15,16 @@
 # with auth. Port 8082 is the read-only public page — safe to expose once
 # enabled via public_port in the config.
 
-FROM python:3.11-slim
+# Same Python and the same pinned set as the server and the required CI job
+# (3.12, requirements-lock-linux.txt as constraints). Until 2026-12-24 the
+# image used 3.11 and unpinned ranges, a combination nothing else tested.
+FROM python:3.12-slim
 
 WORKDIR /app
 
 # Dependency layer first, so code changes don't re-install everything
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.txt requirements-lock-linux.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -c requirements-lock-linux.txt
 
 COPY . .
 

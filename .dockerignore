@@ -8,6 +8,19 @@ dist
 *.spec
 aprsconfig.toml
 aprs_stations.db
+# Runtime data from a local run must never reach an image layer: live
+# configs carry keys, databases carry other stations' positions and messages.
+*.toml
+!aprsconfig.toml.template
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.log
+data
+.venv
+venv*
+_archive
 HELP.html
 README.md
 LICENSE

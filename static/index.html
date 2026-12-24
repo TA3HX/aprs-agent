@@ -3695,8 +3695,11 @@ function toggleSidebar(){
     document.body.classList.add('public');
     $('pub-hdr').hidden=false;
     // Visitors are mostly Turkish hams; honour the browser's preference.
-    // The UI still defaults to English everywhere else.
-    if((navigator.language||'').toLowerCase().startsWith('tr'))lang='tr';
+    // The UI still defaults to English everywhere else. ?lang=tr|en wins:
+    // aprsagent.com passes the language chosen there (2026-12-24).
+    const ql=new URLSearchParams(location.search).get('lang');
+    if(ql==='tr'||ql==='en')lang=ql;
+    else if((navigator.language||'').toLowerCase().startsWith('tr'))lang='tr';
     // DMW services and Bridge events are the operator's bridge record: the
     // public /api/messages does not serve them, so the options go too.
     // Removed, not hidden - Safari ignores display:none on an <option>.
@@ -3746,12 +3749,20 @@ function toggleSidebar(){
   if(!window.PUBLIC){fetch('/stats/',{method:'HEAD',cache:'no-store',redirect:'manual'}).then(r=>{if(r.ok)$('btn-stats').hidden=false}).catch(()=>{})}
   restorePanelState();restoreTab();connectWS();applyLang();
   // ?q=KM38 opens the map on that square - the links in the Atom feed
-  // (2026-10-20). Waits for the map and the silence cells, then frames it.
+  // (2026-10-20). Frames it as soon as the map has a size; the silence
+  // cell's popup opens when the cells arrive, unless the visitor has moved
+  // the square out of view by then. Waiting for the cells before framing
+  // held an empty silence layer back ~7.5 s (2026-12-24).
   (function(){const q=(new URLSearchParams(location.search).get('q')||'').trim();
-    if(!LOC_RE.test(q))return;switchTab('map');let n=0;
+    if(!LOC_RE.test(q))return;switchTab('map');
+    const loc=q.slice(0,4).toUpperCase()+q.slice(4).toLowerCase();
     // The page's own first fit-to-stations must not undo it: claim it.
-    const tm=setInterval(()=>{n++;if(map&&map.getSize().x>0&&(Object.keys(silRects).length||n>25)){clearInterval(tm);
-      mapFitted=true;$('map-search').value=q;mapLocGo(q.slice(0,4).toUpperCase()+q.slice(4).toLowerCase())}},300)})();
+    const tm=setInterval(()=>{if(map&&map.getSize().x>0){clearInterval(tm);
+      mapFitted=true;$('map-search').value=q;mapLocGo(loc);
+      if(silRects[loc.slice(0,4)])return;
+      const c=L.latLngBounds(locBounds(loc)).getCenter();let n=0;
+      const tp=setInterval(()=>{n++;const rc=silRects[loc.slice(0,4)];
+        if(rc||n>25){clearInterval(tp);if(rc&&map.getBounds().contains(c))rc.openPopup()}},300)}},300)})();
   pollSilence();setInterval(pollSilence,15000);
 })();
 </script>

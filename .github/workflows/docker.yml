@@ -9,6 +9,7 @@ on:
       - "Dockerfile"
       - ".dockerignore"
       - "requirements.txt"
+      - "requirements-lock-linux.txt"
       - "*.py"
       - "extensions/**"
       - "static/**"
