@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Fail if the public map ignores ?lang= or holds ?q= back for the silence
-cells.
+"""Fail if the public map ignores ?lang=, holds ?q= back for the silence
+cells, or cannot put its tab title in Turkish.
 
-2026-12-24: aprsagent.com links to the map with ?q=KM38. Two faults in
-that path:
+2026-12-24: aprsagent.com links to the map with ?q=KM38. Faults in that
+path (3 found 2026-12-25):
 
   1. The map chose its language from the browser alone. A visitor who
      picked Turkish on aprsagent.com with an English browser landed on an
@@ -13,6 +13,10 @@ that path:
      after 25 polls of 300 ms. With no silence cells - the usual case -
      the map sat on its default view for ~7.5 s. The square must be framed
      as soon as the map has a size; the cell's popup may follow later.
+  3. The tab title stayed English under Turkish. The server writes it
+     (web_gui._gzipped_index, for search engines); applyLang swaps the
+     English phrase for a Turkish one by exact text, so the page's copy
+     of the phrase must match the server's.
 
 Both pages are the same static/index.html, so this reads that file.
 
@@ -56,11 +60,22 @@ def main() -> int:
         if "mapFitted=true" not in block:
             fails.append("?q= no longer claims the first fit (mapFitted)")
 
+    # 3. the title phrase the page replaces is the one the server writes
+    gui = (ROOT / "web_gui.py").read_text(encoding="utf-8")
+    m = re.search(r'\("<title>(.*?)"\s*"(.*?) · %s</title>"', gui, re.S)
+    if not m:
+        fails.append("server <title> template not found in web_gui.py")
+    else:
+        phrase = m.group(1) + m.group(2)
+        if "titleEn.replace('" + phrase + "'" not in src:
+            fails.append("applyLang does not replace the server's title phrase: " + phrase)
+
     for f in fails:
         print("FAIL:", f)
     if fails:
         return 1
-    print("ok: ?lang= honoured before the browser; ?q= frames without waiting")
+    print("ok: ?lang= honoured before the browser; ?q= frames without waiting; "
+          "title phrase matches the server")
     return 0
 
 

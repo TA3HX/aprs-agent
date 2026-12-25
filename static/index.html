@@ -1478,8 +1478,16 @@ function applyPubHdr(){
   // Subtitle from config wins; otherwise a language-aware product default
   $('pub-sub').textContent=pubSub||t('pub_default_sub');
 }
+let titleEn='';
 function applyLang(){
   if($('f-bcn-dm'))showDD();
+  // The server writes the public page's <title> in English for search
+  // engines (web_gui._gzipped_index); a Turkish visitor's tab says it in
+  // Turkish. The operator's own name after the dot stays (2026-12-25).
+  if(window.PUBLIC){
+    if(!titleEn)titleEn=document.title;
+    document.title=lang==='tr'?titleEn.replace('Live APRS map – outage alerts and propagation openings','Canlı APRS haritası – kesinti uyarıları ve propagasyon açılımları'):titleEn;
+  }
   document.querySelectorAll('[data-i]').forEach(el=>{const k=el.getAttribute('data-i');const v=t(k);if(el.tagName==='INPUT')el.placeholder=v;else el.textContent=v});
   // <select data-i-opt="prefix"> — each <option> translated as prefix_<value>
   // (empty value → prefix_all). Was declared but never wired up: the
