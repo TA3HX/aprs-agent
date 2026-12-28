@@ -3280,6 +3280,43 @@ class StationDB:
                             "lon": round(slon / cnt, 5)})
         return out, total
 
+    def heard_near(self, lat: float, lon: float, max_km: float = 60.0,
+                   max_age_s: float = 86400.0, limit: int = 10,
+                   exclude_base: "frozenset | set" = frozenset(),
+                   exclude: str = "") -> "list[tuple[dict[str, Any], float]]":
+        """Stations heard within max_age_s, nearest first, with their distance
+        in km: the station page's "nearby" list. Reads the map's grid cells
+        (the box around the circle), not the registry, so a page view costs
+        what a small map view does. Objects are left out, and so are the
+        base calls in exclude_base (NOLOOKUP)."""
+        cut = time.time() - max_age_s
+        dlat = max_km / 111.0
+        dlon = min(180.0, dlat / max(math.cos(math.radians(lat)), 0.02))
+        rows, grid, byseq = self._slim_snapshot()
+        out: "dict[str, tuple[dict[str, Any], float]]" = {}
+        for shift in (0.0, 360.0, -360.0):      # the box may cross 180 degrees
+            w, e = lon - dlon + shift, lon + dlon + shift
+            if e < -180.0 or w > 180.0:
+                continue
+            bbox = (max(lat - dlat, -90.0), max(w, -180.0),
+                    min(lat + dlat, 90.0), min(e, 180.0))
+            found = self._bbox_rows(rows, grid, byseq, bbox, cut)
+            for r in (rows if found is None else found):
+                if (r.get("last_seen") or 0) < cut:
+                    break
+                la, lo, cs = r.get("lat"), r.get("lon"), r.get("callsign") or ""
+                if (la is None or lo is None or cs == exclude
+                        or cs.split("-")[0] in exclude_base):
+                    continue
+                d = self._haversine_km(lat, lon, la, lo)
+                if d > max_km:
+                    continue
+                rec = self._stations.get(cs)
+                if rec is None or rec.is_object:
+                    continue
+                out[cs] = (r, d)
+        return sorted(out.values(), key=lambda x: x[1])[:max(0, limit)]
+
     def slim_cache_token(self) -> str:
         """Cheap version stamp for the current get_slim() base — changes
         exactly when a refresh changed a row (F-2026-12-03-06), and with

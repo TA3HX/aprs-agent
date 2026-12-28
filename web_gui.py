@@ -32,6 +32,7 @@ import webbrowser
 from collections import OrderedDict, deque
 from pathlib import Path
 from typing import Any, Optional, Set
+from urllib.parse import quote
 
 from aiohttp import WSCloseCode, web
 
@@ -3399,6 +3400,7 @@ async def public_llms(request: web.Request) -> web.Response:
         "feed/silence.atom (?grid=KM,KN41, ?lang=tr)",
         f"- Atom feed of propagation openings: {_public_base(request, cfg)}"
         "feed/prop.atom (?grid=KM,KN41, ?lang=tr)",
+        f"- One station's page: {_public_base(request, cfg)}station/<callsign>",
         f"- Embeddable cards (iframe): {_public_base(request, cfg)}"
         "embed/status?grid=KM38 (silence), embed/prop?grid=KM38 (openings); "
         "a builder for the code at embed/",
@@ -4125,6 +4127,255 @@ async def embed_builder(request: web.Request) -> web.Response:
     out.append('</main></body></html>')
     return web.Response(status=status, text="\n".join(out), content_type="text/html",
                         charset="utf-8", headers={"Cache-Control": "public, max-age=60"})
+
+
+# ── Station page (2026-12-28) ───────────────────────────────────────────────
+# /station/N0CALL-7: one station at an address that can be sent to somebody.
+# It shows the record the map's detail panel shows and the stations heard near
+# it, nothing that is stored for this page. Not for search engines (noindex):
+# a record leaves after 30 days unheard, and a search index would outlive it.
+# A station that sent NOLOOKUP gets the same 404 as one never heard.
+_STATION_NEAR_KM = 60.0
+_STATION_T = {
+    "en": {"title": "{c} · APRS station", "desc": "{type} · {loc} · last heard {t} UTC",
+           "seen": "Last heard", "first": "First heard", "pos": "Position",
+           "loc": "Locator", "place": "Place", "type": "Type", "freq": "Frequency",
+           "pk": "Packets", "gate": "Last igate", "cmt": "Comment", "wx": "Weather",
+           "nopos": "No position known, so there is no map.",
+           "near": "Heard nearby in 24 h", "near0": "No other station heard within {km} km in 24 h.",
+           "map": "Open on the live map", "copy": "Copy link", "copied": "Copied",
+           "other": "Türkçe", "ago": "ago", "dep": "°C, {h}% humidity",
+           "note": "What the station itself sent on APRS. A record is kept until "
+                   "30 days after the station was last heard."},
+    "tr": {"title": "{c} · APRS istasyonu", "desc": "{type} · {loc} · son duyulma {t} UTC",
+           "seen": "Son duyulma", "first": "İlk duyulma", "pos": "Konum",
+           "loc": "Locator", "place": "Yer", "type": "Tür", "freq": "Frekans",
+           "pk": "Paket", "gate": "Son igate", "cmt": "Yorum", "wx": "Hava",
+           "nopos": "Bilinen bir konumu yok, bu yüzden harita gösterilmiyor.",
+           "near": "Yakında duyulanlar (24 saat)", "near0": "24 saatte {km} km içinde başka istasyon duyulmadı.",
+           "map": "Canlı haritada aç", "copy": "Bağlantıyı kopyala", "copied": "Kopyalandı",
+           "other": "English", "ago": "önce", "dep": "°C, %{h} nem",
+           "note": "İstasyonun APRS'te kendi yayınladığı bilgiler. Kayıt, istasyon "
+                   "son duyulduktan 30 gün sonrasına kadar tutulur."},
+}
+_STATION_TYPES = {
+    "en": {"repeater": "Repeater", "weather": "Weather station", "digi": "Digipeater",
+           "igate": "IGate", "mobile": "Mobile", "echolink": "EchoLink",
+           "gateway": "Gateway", "lora": "LoRa", "unknown": ""},
+    "tr": {"repeater": "Röle", "weather": "Hava istasyonu", "digi": "Digipeater",
+           "igate": "IGate", "mobile": "Mobil", "echolink": "EchoLink",
+           "gateway": "Ağ geçidi", "lora": "LoRa", "unknown": "", "house": "Ev",
+           "car": "Otomobil", "walker": "Yaya", "truck": "Kamyon", "van": "Minibüs",
+           "bus": "Otobüs", "jeep": "Arazi aracı", "motorcycle": "Motosiklet",
+           "bike": "Bisiklet", "yacht": "Yat", "ship": "Gemi", "aircraft": "Uçak",
+           "helo": "Helikopter", "balloon": "Balon", "phone": "Telefon",
+           "ambulance": "Ambulans", "server": "Sunucu"},
+}
+
+
+def _station_kind(kind: str, lang: str) -> str:
+    """A symbol's type in words; one with no translation is shown as it is."""
+    return _STATION_TYPES[lang].get(
+        kind, kind.replace("-", " ").capitalize())
+
+
+_STATION_CSS = """
+:root{--bg:#f6f3ea;--card:#fdfbf5;--fg:#22201a;--fg2:#635c50;--line:#d9d2c2;--ok:#2e7d4f;
+--link:#24506e;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+:root[data-theme="dark"]{--bg:#1b1a16;--card:#211f1a;--fg:#ece6d8;--fg2:#b3aa98;
+--line:#3a362e;--ok:#5fbf86;--link:#8fb6d4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans)}
+body::before{content:"";display:block;height:5px;background:repeating-linear-gradient(45deg,
+#b0413e 0 9px,var(--bg) 9px 18px,#24506e 18px 27px,var(--bg) 27px 36px)}
+main,header{max-width:980px;margin:0 auto;padding:0 18px}a{color:var(--link)}
+header{display:flex;align-items:center;gap:14px;padding-top:12px;padding-bottom:12px}
+.brand{font:600 15px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--fg);
+text-decoration:none;margin-right:auto}
+h1{font:700 30px/1.2 var(--mono);margin:14px 0 4px;display:flex;align-items:center;gap:10px;
+overflow-wrap:anywhere}
+.sym{display:block;position:relative;width:24px;height:24px;flex:none;background-size:384px 144px}
+.sym span{position:absolute;inset:0;background-size:384px 144px}
+.sub{color:var(--fg2);margin:0 0 14px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;
+background:var(--fg2);margin-right:6px}.on .dot{background:var(--ok)}
+.act{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.act a,.act button{font:600 13px var(--sans);padding:7px 13px;border:1px solid var(--fg);border-radius:6px;
+background:transparent;color:var(--fg);text-decoration:none;cursor:pointer}
+.act .p{background:var(--fg);color:var(--bg)}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 22px;margin:0 0 18px;
+background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+dt{font-size:12px;color:var(--fg2)}dd{margin:0;overflow-wrap:anywhere}.w{grid-column:1/-1}
+#m{height:360px;border:1px solid var(--line);border-radius:8px;margin-bottom:18px;z-index:0}
+h2{font-size:17px;margin:0 0 8px}table{border-collapse:collapse;width:100%;margin-bottom:18px}
+td{padding:6px 8px 6px 0;border-bottom:1px solid var(--line)}td+td{color:var(--fg2)}
+td:last-child{text-align:right;padding-right:0;white-space:nowrap}
+td a{font:600 14px var(--mono);text-decoration:none}.note{color:var(--fg2);font-size:13px;margin:0 0 30px}
+"""
+# Ages and local times are written by the browser; without it the UTC text
+# stays. The record is read again every 30 s and the marker follows.
+_STATION_JS = """
+(function(){
+var b=document.body,d=b.dataset,seen=+d.seen,tr=document.documentElement.lang==="tr";
+function age(s){s=Math.max(0,Math.floor(s));
+ var u=tr?["sn","dk","sa","gün"]:["s","min","h","d"];
+ return s<60?s+" "+u[0]:s<3600?Math.floor(s/60)+" "+u[1]:s<172800?Math.floor(s/3600)+" "+u[2]:
+ Math.floor(s/86400)+" "+u[3]}
+var off=Date.now()/1000-(+d.now);
+function tick(){var n=Date.now()/1000-off;
+ document.querySelectorAll("[data-ts]").forEach(function(e){
+  e.textContent=age(n-(+e.dataset.ts))+(e.dataset.ago?" "+e.dataset.ago:"")})}
+document.querySelectorAll("time[data-local]").forEach(function(e){
+ e.textContent=new Date(e.dataset.local*1000).toLocaleString(tr?"tr-TR":undefined,
+ {dateStyle:"medium",timeStyle:"short"})});
+tick();setInterval(tick,5000);
+var cp=document.getElementById("cp");
+if(cp&&navigator.clipboard){cp.hidden=false;cp.onclick=function(){
+ navigator.clipboard.writeText(cp.dataset.url).then(function(){var o=cp.textContent;
+ cp.textContent=cp.dataset.done;setTimeout(function(){cp.textContent=o},1800)})}}
+var mk=null,m=document.getElementById("m");
+if(m&&window.L){var ll=[+m.dataset.lat,+m.dataset.lon],map=L.map(m).setView(ll,11);
+ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,
+ referrerPolicy:"strict-origin-when-cross-origin",
+ attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+ var sy=document.querySelector("h1 .sym");
+ mk=L.marker(ll,{icon:L.divIcon({html:sy?sy.outerHTML:"",className:"",iconSize:[24,24],
+ iconAnchor:[12,12]}),keyboard:false}).addTo(map);
+ L.circleMarker(ll,{radius:17,color:"#b0413e",weight:3,fill:false,interactive:false}).addTo(map)}
+setInterval(function(){if(document.hidden)return;
+ fetch("/api/stations/"+encodeURIComponent(d.call)).then(function(r){return r.ok?r.json():null})
+ .then(function(r){if(!r||!r.last_seen||r.last_seen<=seen)return;
+  if(mk&&r.lat!=null&&(Math.abs(r.lat-m.dataset.lat)>1e-4||Math.abs(r.lon-m.dataset.lon)>1e-4)){
+   location.reload();return}
+  seen=r.last_seen;var e=document.getElementById("seen");e.dataset.ts=seen;
+  document.getElementById("pk").textContent=r.packet_count;tick()}).catch(function(){})},30000);
+})();
+"""
+
+
+def _station_symbol(r: dict) -> str:
+    """The APRS symbol as the map draws it: a sprite cell and its overlay."""
+    code = ord((r.get("symbol") or " ")[0]) - 33
+    if not 0 <= code <= 95:
+        return ""
+    table = r.get("symbol_table") or "/"
+    pos = "%dpx %dpx" % (-(code % 16) * 24, -(code // 16) * 24)
+    over = r.get("symbol_overlay") or (table if table not in "/\\" else "")
+    inner = ""
+    if over and 0 <= ord(over[0]) - 33 <= 95:
+        o = ord(over[0]) - 33
+        inner = ('<span style="background-image:url(/aprs-symbols-24-2.png);'
+                 'background-position:%dpx %dpx"></span>'
+                 % (-(o % 16) * 24, -(o // 16) * 24))
+    return ('<span class="sym" style="background-image:url(/aprs-symbols-24-%d.png);'
+            'background-position:%s">%s</span>' % (0 if table == "/" else 1, pos, inner))
+
+
+async def station_page(request: web.Request) -> web.Response:
+    mgr: AgentManager = request.app["manager"]
+    asked = request.match_info["callsign"].strip()
+    db, optout = mgr._station_db, _optout_calls(mgr)
+    # An object's name keeps its case; a callsign is upper case
+    r = db.get_one(asked) or db.get_one(asked.upper())
+    if r is None or r["callsign"].split("-")[0].upper() in optout:
+        raise web.HTTPNotFound()
+    ql = request.query.get("lang", "").lower()
+    if ql not in ("tr", "en"):
+        ql = ("tr" if request.headers.get("Accept-Language", "").lower()
+              .startswith("tr") else "en")
+    T, esc = _STATION_T[ql], html.escape
+    call = r["callsign"]
+    path = "station/" + quote(call, safe="")
+    base = _public_base(request, mgr.get_config())
+    now = time.time()
+    utc = lambda ts: time.strftime("%Y-%m-%d %H:%M", time.gmtime(ts))  # noqa: E731
+    kind = _station_kind(r.get("type") or "", ql)
+    has_pos = r.get("lat") is not None and r.get("lon") is not None
+    facts = []
+
+    def add(label: str, value: str, cls: str = "") -> None:
+        if value:
+            facts.append('<div%s><dt>%s</dt><dd>%s</dd></div>'
+                         % (' class="w"' if cls else "", esc(T[label]), value))
+
+    add("type", esc(kind))
+    add("place", esc(", ".join(x for x in (r.get("district"), r.get("city"),
+                                           r.get("country")) if x)))
+    add("loc", esc(r.get("locator") or ""))
+    if has_pos:
+        add("pos", "%.4f, %.4f" % (r["lat"], r["lon"]))
+    if r.get("freq_mhz"):
+        add("freq", "%.4f MHz%s" % (r["freq_mhz"], " · CTCSS %s Hz" % esc(
+            str(r["tone_hz"])) if r.get("tone_hz") else ""))
+    if r.get("wx_temp_c") is not None:
+        add("wx", esc("%s%s" % (r["wx_temp_c"], T["dep"].format(h=r["wx_humidity"])
+                                if r.get("wx_humidity") else "°C")))
+    gate = r.get("last_gate") or ""
+    if gate and gate.split("-")[0].upper() not in optout:
+        # A gate that never beacons (a T2 server) has no page to link to
+        add("gate", ('<a href="/station/%s?lang=%s">%s</a>'
+                     % (esc(quote(gate, safe="")), ql, esc(gate)))
+            if db.get_one(gate) else esc(gate))
+    if r.get("first_seen"):
+        add("first", '<time data-local="%d">%s UTC</time>'
+            % (r["first_seen"], utc(r["first_seen"])))
+    add("pk", '<span id="pk">%d</span>' % (r.get("packet_count") or 0))
+    add("cmt", esc(r.get("comment") or ""), "w")
+    near = ""
+    if has_pos:
+        await _slim_ready(db)
+        rows = await asyncio.get_running_loop().run_in_executor(
+            None, lambda: db.heard_near(r["lat"], r["lon"], _STATION_NEAR_KM,
+                                        exclude_base=optout, exclude=call))
+        near = "<h2>%s</h2>" % esc(T["near"])
+        if rows:
+            near += "<table>" + "".join(
+                '<tr><td><a href="/station/%s?lang=%s">%s</a></td><td>%s</td>'
+                '<td>%.1f km</td><td data-ts="%d">%s</td></tr>'
+                % (esc(quote(n["callsign"], safe="")), ql, esc(n["callsign"]),
+                   esc(_station_kind(n.get("type") or "", ql)), km,
+                   n["last_seen"], utc(n["last_seen"])) for n, km in rows) + "</table>"
+        else:
+            near += "<p>%s</p>" % esc(T["near0"].format(km=int(_STATION_NEAR_KM)))
+    title = T["title"].format(c=call)
+    desc = T["desc"].format(type=kind or "APRS", loc=r.get("locator") or "-",
+                            t=utc(r["last_seen"]))
+    other = "en" if ql == "tr" else "tr"
+    body = (
+        '<!doctype html><html lang="%s"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<meta name="robots" content="noindex"><title>%s</title>'
+        '<meta name="description" content="%s"><meta property="og:title" content="%s">'
+        '<meta property="og:description" content="%s"><meta property="og:url" content="%s">'
+        '<link rel="icon" href="/logo.svg" type="image/svg+xml">'
+        % (ql, esc(title), esc(desc), esc(title), esc(desc), esc(base + path))
+        + _FAMILY_THEME_HEAD
+        + ('<link rel="stylesheet" href="/leaflet-1.9.4.css">'
+           '<script src="/leaflet-1.9.4.js"></script>' if has_pos else "")
+        + "<style>" + _STATION_CSS + _FAMILY_THM_CSS + "</style></head>"
+        '<body data-call="%s" data-seen="%d" data-now="%d">'
+        % (esc(call), r["last_seen"], now)
+        + '<header><a class="brand" href="/">APRS-Agent</a>'
+        '<a href="?lang=%s" lang="%s">%s</a>%s</header><main>'
+        % (other, other, esc(T["other"]), _FAMILY_THM_BTN)
+        + '<h1>%s%s</h1>' % (_station_symbol(r), esc(call))
+        + '<p class="sub%s"><span class="dot"></span>%s: <span id="seen" data-ts="%d" '
+        'data-ago="%s">%s UTC</span></p>'
+        % (" on" if r.get("online") else "", esc(T["seen"]), r["last_seen"],
+           esc(T["ago"]), utc(r["last_seen"]))
+        + '<div class="act"><a class="p" href="/?s=%s&amp;lang=%s">%s</a>'
+        '<button id="cp" type="button" hidden data-url="%s" data-done="%s">%s</button>'
+        '<a href="https://aprs.fi/info/a/%s" target="_blank" rel="noopener noreferrer">'
+        'aprs.fi</a></div>'
+        % (esc(quote(call, safe="")), ql, esc(T["map"]), esc(base + path),
+           esc(T["copied"]), esc(T["copy"]), esc(quote(call, safe="")))
+        + "<dl>" + "".join(facts) + "</dl>"
+        + ('<div id="m" data-lat="%s" data-lon="%s"></div>' % (r["lat"], r["lon"])
+           if has_pos else "<p>%s</p>" % esc(T["nopos"]))
+        + near + '<p class="note">%s</p></main>' % esc(T["note"])
+        + "<script>" + _STATION_JS + "</script></body></html>")
+    return web.Response(text=body, content_type="text/html", charset="utf-8",
+                        headers={**_NO_CACHE, "X-Robots-Tag": "noindex",
+                                 "Vary": "Accept-Language"})
 
 
 # A page, not "404: Not Found" in plain text, for a person who mistyped an
@@ -5886,6 +6137,7 @@ def _build_public_app(mgr: "AgentManager") -> web.Application:
         web.get("/llms.txt", public_llms),
         web.get("/feed/silence.atom", silence_feed),
         web.get("/feed/prop.atom", prop_feed),
+        web.get("/station/{callsign}", station_page),
         web.get("/embed/status", embed_status),
         web.get("/embed/prop", embed_prop),
         web.get("/embed/", embed_builder),

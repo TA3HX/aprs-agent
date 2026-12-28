@@ -167,8 +167,11 @@ a.log-btn:hover{text-decoration:none;color:var(--fg)}
 .map-overlays{position:absolute;left:8px;right:8px;bottom:8px;z-index:1000;display:flex;flex-direction:column;gap:6px;align-items:flex-start;pointer-events:none}
 /* wraps rather than overflowing: seven entries no longer fit one row on a
    laptop, and an eighth would not fit on any. */
-.map-legend{background:rgba(30,30,30,.85);padding:6px 10px;border-radius:6px;font-size:11px;display:flex;flex-wrap:wrap;gap:4px 12px;max-width:100%;pointer-events:none}
-.legend-toggle{display:none;background:rgba(30,30,30,.85);color:#ccc;border:1px solid #555;border-radius:6px;padding:4px 9px;font-size:11px;font-family:inherit;cursor:pointer;pointer-events:auto}
+/* Behind its button at every width since 2026-12-28: open for good, it took a
+   fifth of the map on a 1024 x 768 screen. The choice is remembered. */
+.map-legend{display:none;background:rgba(30,30,30,.92);padding:8px 12px;border-radius:6px;font-size:11px;max-width:min(430px,100%);pointer-events:none}
+body.leg-open .map-legend{display:flex;flex-direction:column;gap:4px;max-height:40vh;overflow-y:auto;pointer-events:auto}
+.legend-toggle{display:block;background:rgba(30,30,30,.85);color:#ccc;border:1px solid #555;border-radius:6px;padding:4px 9px;font-size:11px;font-family:inherit;cursor:pointer;pointer-events:auto}
 .map-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .map-legend em{font-style:normal;color:#ccc}
 /* Public (read-only) view: window.PUBLIC hides everything admin */
@@ -227,6 +230,9 @@ body.public .stat-bar .cell.diag{display:none!important}
 .mod-status{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:3px 10px;padding:5px 14px;border-bottom:1px solid var(--border2);font-size:10px}
 .mod-status::-webkit-scrollbar{display:none}
 .mod-status .mb{flex-shrink:0}
+/* On the tab row, right of the tabs, rather than a row of its own */
+.tab-bar .tab-btn,.tab-bar .log-header{flex-shrink:0}
+.tab-bar .mod-status{flex:0 1 auto;min-width:0;align-self:center;padding:0 14px;border-bottom:0}
 .mod-status .mb{display:flex;align-items:center;gap:4px;color:var(--dim)}
 .mod-status .mb .dot{width:6px;height:6px;border-radius:50%;background:#5a5a5a;flex-shrink:0}
 .mod-status .mb.on{color:var(--fg2)}
@@ -392,7 +398,8 @@ table.sta tr:hover td{background:rgba(255,255,255,.04);cursor:pointer}
 .sta-close:hover{color:var(--fg)}
 
 /* LAST HEARD */
-.heard-bar{display:flex;align-items:center;gap:6px;padding:4px 8px;overflow-x:auto;background:var(--sidebar);box-shadow:inset 0 1px var(--border);min-height:30px;scrollbar-width:thin}
+.heard-bar{display:flex;align-items:center;gap:6px;padding:2px 8px;overflow-x:auto;background:var(--sidebar);box-shadow:inset 0 1px var(--border);min-height:26px;scrollbar-width:none}
+.heard-bar::-webkit-scrollbar{display:none}
 .heard-bar[hidden]{display:none}
 .heard-bar .hl{font-size:10px;font-weight:bold;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;margin-right:2px}
 .hc{font-family:'Consolas',monospace;font-size:11px;padding:2px 8px;border-radius:6px;background:var(--card);color:var(--fg2);cursor:pointer;white-space:nowrap;border:1px solid transparent;transition:border-color .15s}
@@ -413,6 +420,12 @@ table.sta tr:hover td{background:rgba(255,255,255,.04);cursor:pointer}
 .stat-bar .v{font-size:16px;font-weight:bold;font-family:'Consolas',monospace;white-space:nowrap}
 .stat-bar .l{font-size:10px;color:var(--dim);margin-top:1px}
 .stat-bar .mo-l{display:none}
+/* A visitor's six figures: number and label on one line where they fit */
+@media(min-width:900px){
+  body.public .stat-bar{min-height:28px}
+  body.public .stat-bar .cell{display:flex;align-items:baseline;justify-content:center;gap:6px;padding:4px 6px}
+  body.public .stat-bar .v{font-size:13px}
+}
 
 /* FOOTER */
 .bot-bar{display:flex;align-items:center;gap:10px;padding:6px 14px;background:var(--sidebar);border-top:1px solid var(--border2)}
@@ -440,7 +453,7 @@ table.sta tr:hover td{background:rgba(255,255,255,.04);cursor:pointer}
 @media(max-width:800px){.sidebar{width:100%;max-height:50vh;box-shadow:none;border-bottom:1px solid var(--border2)}.split{flex-direction:column}}
 
 /* Phone layout: settings behind a ⚙ overlay, alerts collapsed to one line,
-   stat bar wraps 4+4, compact timeline, no legend */
+   stat bar wraps 4+4, compact timeline */
 /* The settings column is only ever read while something is being changed,
    and it costs 380px of a landscape iPad or a desktop for the rest of the
    day. The gear now shows at every width: on a phone it opens the panel as
@@ -455,6 +468,9 @@ body.sb-collapsed .sidebar{display:none}
    every width now, click to expand, choice remembered. */
 .panel-sum{display:none;padding:7px 14px;border-bottom:1px solid var(--border2);font-size:12px;cursor:pointer;user-select:none}
 .panel-sum:not([hidden]){display:block}
+/* Both summaries on one row; they wrap where they do not fit */
+.sum-row{display:flex;flex-wrap:wrap}
+.sum-row .panel-sum{flex:1 1 auto;padding:5px 14px}
 .alert-sum{background:rgba(224,27,36,.12);color:#f88}
 .miss-sum{background:rgba(245,194,17,.12);color:#f5c211}
 .alert-panel,.miss-panel{display:none}
@@ -530,12 +546,6 @@ body.public .sb-toggle{display:none!important}
   .stat-bar .cell .l{font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .map-timeline{gap:6px;padding:4px 8px}
   .tl-label{font-size:10px;height:12px}
-  /* Behind a tap instead of gone: seven entries would eat the map, but a
-     colour nobody can decode is worse than one extra tap. */
-  .map-legend{display:none}
-  .legend-toggle{display:block}
-  body.leg-open .map-legend{display:flex;flex-direction:column;gap:3px;
-    max-height:40vh;overflow-y:auto;pointer-events:auto}
   .tab-btn{padding:10px 12px;font-size:12px;white-space:nowrap;min-height:44px}
   /* Sekmeler + ⚙ tek satırda kalır; log sayacı/Clear/Auto Scroll (yalnızca
      Live Log sekmesinde görünür) o satıra sığmadığından kendi satırına
@@ -543,6 +553,7 @@ body.public .sb-toggle{display:none!important}
   .tab-bar{flex-wrap:wrap;height:auto;min-height:44px;
     padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
   .tab-spacer{flex-basis:0}
+  .tab-bar .mod-status{order:9;flex:1 1 100%;padding:5px 14px}
   .log-header{flex:1 1 100%;justify-content:flex-end;min-height:36px}
   .sb-toggle{min-width:44px;font-size:17px;flex-shrink:0}
   .sb-close{min-width:44px;min-height:44px;font-size:15px}
@@ -872,14 +883,14 @@ body.public .sb-toggle{display:none!important}
     <button class="tab-btn active" id="tab-map" onclick="switchTab('map')" data-i="tab_map">Map</button>
     <button class="tab-btn" id="tab-msg" onclick="switchTab('msg')" data-i="tab_msg">Messages</button>
     <div class="tab-spacer"></div>
+    <!-- Which modules are actually running right now (both views) -->
+    <div class="mod-status" id="mod-status" hidden></div>
     <div class="log-header" style="background:transparent;border:none">
       <span class="log-chip" id="lc">0</span>
       <button class="log-btn" onclick="clrLog()" data-i="btn_clear">Clear</button>
       <button class="log-btn active" id="asB" onclick="togAs()" data-i="btn_autoscroll">Auto Scroll</button>
     </div>
   </div>
-  <!-- Which modules are actually running right now (both views) -->
-  <div class="mod-status" id="mod-status" hidden></div>
   <!-- What am I looking at? (public view only) -->
   <div class="tab-caption" id="tab-caption" hidden></div>
   <!-- Active silence events (both views). On phones the row list collapses
@@ -901,12 +912,14 @@ body.public .sb-toggle{display:none!important}
   <!-- Shown only while the agent has no APRS-IS feed. Above the alert list
        because it changes what the alert list means. -->
   <div class="deaf-bar" id="deaf-bar" hidden></div>
-  <div class="panel-sum alert-sum" id="alert-sum" hidden onclick="alSumToggle()"></div>
+  <div class="sum-row">
+    <div class="panel-sum alert-sum" id="alert-sum" hidden onclick="alSumToggle()"></div>
+    <div class="panel-sum miss-sum" id="miss-sum" hidden onclick="msSumToggle()"></div>
+  </div>
   <div class="alert-panel" id="alert-panel" hidden></div>
   <!-- Stations that never came back after an alert. Kept separate from the
        alert panel above on purpose: a cell stops alerting once enough of its
        stations recover, but the ones still missing are what matter most. -->
-  <div class="panel-sum miss-sum" id="miss-sum" hidden onclick="msSumToggle()"></div>
   <div class="miss-panel" id="miss-panel" hidden></div>
   <div class="log-view" id="log" hidden></div>
 
@@ -1018,11 +1031,9 @@ body.public .sb-toggle{display:none!important}
          the map's bottom edge, and the timeline — painted later — cut the
          legend in half. -->
     <div class="map-overlays">
-    <!-- Phone only. The legend was simply hidden below 700px, which left a map
-         of red, orange, yellow and grey cells with nothing on screen saying
-         what any colour meant. -->
+    <!-- The key and the layer boxes, one click away at every width. -->
     <button class="legend-toggle" id="leg-btn" onclick="legToggle()"
-            aria-expanded="false"><span data-i="leg_key">Key</span> <span id="leg-arrow">▾</span></button>
+            aria-expanded="false"><span data-i="leg_key">Colours and layers</span> <span id="leg-arrow">▾</span></button>
     <div class="map-legend">
       <span><i style="background:#e01b24"></i><em data-i="sil_outage">Regional silence (possible outage)</em></span>
       <span><i style="background:#f5c211"></i><em data-i="sil_igate">IGate failure</em></span>
@@ -1036,6 +1047,7 @@ body.public .sb-toggle{display:none!important}
       <span id="leg-quake" hidden><i style="background:transparent;border:1.5px dashed #e66100;border-radius:50%"></i><em data-i="leg_quake">Dashed ring: stations gone quiet around a PAGER yellow+ quake</em></span>
       <span><i style="background:repeating-linear-gradient(90deg,#8a8a8a 0 2px,transparent 2px 5px);height:3px;vertical-align:2px"></i><em data-i="leg_prop_suspect">Grey dotted: suspect - position jump or balloon</em></span>
       <span><em data-i="leg_window">Badges: stations heard in the last 24 h · Close up: every station heard, fainter the longer it has been silent (1-10 days half, older faint)</em></span>
+      <label class="leg-opt"><input type="checkbox" id="leg-night" checked><em data-i="leg_show_night">Shade where it is night</em></label>
       <label class="leg-opt"><input type="checkbox" id="leg-suspect" checked><em data-i="leg_show_suspect">Show suspect links</em></label>
       <label class="leg-opt"><input type="checkbox" id="leg-quakeobj"><em data-i="leg_show_quakeobj">Show earthquake objects below M4</em></label>
     </div>
@@ -1225,7 +1237,7 @@ const S={en:{
   sil_few_sites_one:"Not announced: all {s} silent callsigns belong to one operator. A single site losing power looks exactly like this, and it is not news about a region.",
   sil_few_sites:"Not announced: the {s} silent callsigns belong to only {n} operators. Equipment at that few sites cannot fail independently, so this is not news about a region.",
   sil_self_gated:"⚠ Every silent station here reached APRS-IS through its own uplink — nothing independent observed any of them.",
-  leg_key:"Key",
+  leg_key:"Colours and layers",
   leg_chronic:"Measured, not announced — long-standing, or one operator's equipment",
   sil_chronic:"Chronic: every station silent here is one that usually is — "
     +"the cell's long-standing state, not a new event.",
@@ -1268,7 +1280,7 @@ const S={en:{
   miss_hint:"— no APRS signal since the time shown. Not a confirmed emergency.",
   miss_since:"no signal for",miss_total:"({t} in all)",miss_all:"show all {t}",miss_recent:"last 7 days only",miss_by_cell:"group by square",miss_by_time:"sort by time",
   leg_prop1:"Opening < 600 km",leg_prop2:"600–1200 km",leg_prop3:"> 1200 km",
-  leg_prop_young:"Faint: gate too new to have a normal",leg_show_suspect:"Show suspect links",leg_show_quakeobj:"Show earthquake objects below M4",leg_prop_suspect:"Grey dotted: suspect - position jump or balloon",
+  leg_prop_young:"Faint: gate too new to have a normal",leg_show_night:"Shade where it is night",leg_show_suspect:"Show suspect links",leg_show_quakeobj:"Show earthquake objects below M4",leg_prop_suspect:"Grey dotted: suspect - position jump or balloon",
   prop_link:"Realised RF link — possible band opening",
   tl_live:"Live",tz_local:"local",
   own_station:"your station",
@@ -1284,7 +1296,7 @@ const S={en:{
   pub_port_hint:"Read-only Live Log / Stations / Map page on this port — no settings, no start/stop. 0 = off. Only this port is safe to expose to the internet.",
   sta_h_call:"Callsign",sta_h_type:"Type",sta_h_loc:"Location",sta_h_org:"Organization",sta_h_freq:"Freq (MHz)",sta_h_status:"Status",sta_h_seen:"Last Heard",
   sta_empty:"No stations heard yet — start the agent to begin receiving.",
-  sd_source:"Source",sd_first:"First seen",sd_packets:"Packets",sd_last:"Last packet",sd_aprs_live:"APRS live",sd_db_only:"DB only",sd_both:"APRS + DB",
+  sd_page:"Station page",sd_source:"Source",sd_first:"First seen",sd_packets:"Packets",sd_last:"Last packet",sd_aprs_live:"APRS live",sd_db_only:"DB only",sd_both:"APRS + DB",
   sta_online:"Online",sta_offline:"Offline",sta_db_only:"DB only",sta_unknown:"—",
   sta_ftype_all:"All Types",sta_ftype_repeater:"🔁 Repeater",sta_ftype_weather:"🌤 Weather",sta_ftype_digi:"📡 Digi",sta_ftype_igate:"🛰 IGate",sta_ftype_mobile:"🚗 Mobile",sta_ftype_echolink:"🔗 EchoLink",sta_ftype_unknown:"❓ Unknown",
   sta_fonline_all:"All Status",sta_fonline_on:"🟢 Online",sta_fonline_off:"🔴 Offline",sta_fonline_db:"⬜ DB Only",
@@ -1390,7 +1402,7 @@ const S={en:{
   sil_few_sites_one:"Duyurulmadı: susan {s} çağrı işaretinin hepsi tek bir operatöre ait. Tek bir sahanın elektriği gitse tam olarak böyle görünür ve bu, bir bölge hakkında haber değildir.",
   sil_few_sites:"Duyurulmadı: susan {s} çağrı işareti yalnızca {n} operatöre ait. Bu kadar az sahadaki cihazlar birbirinden bağımsız arızalanamaz, dolayısıyla bu bir bölge haberi değildir.",
   sil_self_gated:"⚠ Burada susan her istasyon APRS-IS'e kendi bağlantısıyla ulaşmış — hiçbirini bağımsız bir kaynak görmedi.",
-  leg_key:"Gösterge",
+  leg_key:"Renkler ve katmanlar",
   leg_chronic:"Ölçüldü, duyurulmadı — süregelen ya da tek operatörün cihazları",
   sil_chronic:"Kronik: burada susan her istasyon zaten genelde susan biri — "
     +"hücrenin süregelen hâli, yeni bir olay değil.",
@@ -1434,7 +1446,7 @@ const S={en:{
   miss_hint:"— gösterilen saatten beri APRS sinyali yok. Teyit edilmiş bir acil durum değildir.",
   miss_since:"sinyal yok:",miss_total:"(toplam {t})",miss_all:"{t} istasyonun tümünü göster",miss_recent:"yalnızca son 7 gün",miss_by_cell:"kareye göre grupla",miss_by_time:"zamana göre sırala",
   leg_prop1:"Açılma < 600 km",leg_prop2:"600–1200 km",leg_prop3:"> 1200 km",
-  leg_prop_young:"Soluk: gate'in henüz bir olağanı yok",leg_show_suspect:"Şüpheli bağlantıları göster",leg_show_quakeobj:"M4 altındaki deprem object'lerini göster",leg_prop_suspect:"Gri noktalı: şüpheli - konum sıçraması veya balon",
+  leg_prop_young:"Soluk: gate'in henüz bir olağanı yok",leg_show_night:"Gece olan yerleri gölgele",leg_show_suspect:"Şüpheli bağlantıları göster",leg_show_quakeobj:"M4 altındaki deprem object'lerini göster",leg_prop_suspect:"Gri noktalı: şüpheli - konum sıçraması veya balon",
   prop_link:"Gerçekleşmiş RF linki — olası bant açılması",
   tl_live:"Canlı",tz_local:"yerel",
   own_station:"kendi istasyonun",
@@ -1450,7 +1462,7 @@ const S={en:{
   pub_port_hint:"Bu portta salt-okunur Canlı Log / İstasyonlar / Harita sayfası sunulur — ayar ve başlat/durdur yoktur. 0 = kapalı. İnternete yalnızca bu portu açın.",
   sta_h_call:"Çağrı İşareti",sta_h_type:"Tür",sta_h_loc:"Konum",sta_h_org:"Dernek/Kuruluş",sta_h_freq:"Frek (MHz)",sta_h_status:"Durum",sta_h_seen:"Son Görülme",
   sta_empty:"Henüz istasyon duyulmadı — almaya başlamak için ajanı çalıştırın.",
-  sd_source:"Kaynak",sd_first:"İlk görülme",sd_packets:"Paket",sd_last:"Son paket",sd_aprs_live:"APRS canlı",sd_db_only:"Yalnızca DB",sd_both:"APRS + DB",
+  sd_page:"İstasyon sayfası",sd_source:"Kaynak",sd_first:"İlk görülme",sd_packets:"Paket",sd_last:"Son paket",sd_aprs_live:"APRS canlı",sd_db_only:"Yalnızca DB",sd_both:"APRS + DB",
   sta_online:"Çevrimiçi",sta_offline:"Çevrimdışı",sta_db_only:"Yalnızca DB",sta_unknown:"—",
   sta_ftype_all:"Tüm Türler",sta_ftype_repeater:"🔁 Röle",sta_ftype_weather:"🌤 Hava İstasyonu",sta_ftype_digi:"📡 Digi",sta_ftype_igate:"🛰 IGate",sta_ftype_mobile:"🚗 Mobil",sta_ftype_echolink:"🔗 EchoLink",sta_ftype_unknown:"❓ Bilinmiyor",
   sta_fonline_all:"Tüm Durumlar",sta_fonline_on:"🟢 Çevrimiçi",sta_fonline_off:"🔴 Çevrimdışı",sta_fonline_db:"⬜ Yalnızca DB",
@@ -1893,6 +1905,7 @@ function initMap(){
   // zoom buttons, metric; at the pole Mercator stretches it, as it should.
   L.control.scale({position:'topleft',imperial:false,maxWidth:120}).addTo(map);
   map.on('moveend zoomend',()=>{if(mapClusterMode)renderMap()});
+  drawNight(null);
   // Leaflet listens only to the window. The gear hides the settings column
   // and the alert lists open above the map without the window changing, and
   // the strip the column had covered stayed without tiles (2026-10-07).
@@ -1912,6 +1925,67 @@ function fitWorldZoom(){
   map.setMinZoom(z);
   if(map.getZoom()<z)map.setZoom(z);
 }
+// Where the sun is down (2026-12-28), under the stations and cells: four caps
+// around the point opposite the sun, at sunset and at 6, 12 and 18 degrees
+// below the horizon, so the edge fades through twilight. Follows the timeline
+// when it shows a past moment. Computed here, no request.
+let nightOn=true,nightTs=null,nightAt=0,nightPoly=null;
+try{nightOn=localStorage.getItem('aprs.night')!=='0'}catch(e){}
+$('leg-night').checked=nightOn;
+$('leg-night').addEventListener('change',function(){
+  nightOn=this.checked;
+  try{localStorage.setItem('aprs.night',nightOn?'1':'0')}catch(e){}
+  nightAt=0;drawNight(nightTs);
+});
+// The point the sun stands over: [declination, longitude] in degrees, to
+// about 0.05 degree (Astronomical Almanac, low precision).
+function sunPoint(ts){
+  const R=Math.PI/180,n=ts/86400-10957.5;
+  const L=280.460+0.9856474*n,g=(357.528+0.9856003*n)*R;
+  const la=(L+1.915*Math.sin(g)+0.020*Math.sin(2*g))*R,ep=23.439*R;
+  const ra=Math.atan2(Math.cos(ep)*Math.sin(la),Math.cos(la))/R;
+  const dec=Math.asin(Math.sin(ep)*Math.sin(la))/R;
+  let lon=(ra-280.46062-360.98564737*n)%360;
+  if(lon>180)lon-=360;if(lon<-180)lon+=360;
+  return [dec,lon];
+}
+// The cap of the given radius around the anti-solar point, as map rings for
+// every copy of the world the map can be dragged to.
+function nightRings(ts,radius){
+  const R=Math.PI/180,sp=sunPoint(ts);
+  let la0=-sp[0];
+  if(Math.abs(la0)<1)la0=la0<0?-1:1;   // at an equinox the edge runs over the poles
+  const lo0=sp[1]+180,p=la0*R,r=radius*R,pts=[];
+  let prev=null;
+  for(let b=0;b<=360;b+=2){
+    const a=b*R,la=Math.asin(Math.sin(p)*Math.cos(r)+Math.cos(p)*Math.sin(r)*Math.cos(a));
+    let lo=lo0+Math.atan2(Math.sin(a)*Math.sin(r)*Math.cos(p),Math.cos(r)-Math.sin(p)*Math.sin(la))/R;
+    if(prev!==null){while(lo-prev>180)lo-=360;while(lo-prev<-180)lo+=360}
+    prev=lo;pts.push([la/R,lo]);
+  }
+  const turn=pts[pts.length-1][1]-pts[0][1],K=[-4,-3,-2,-1,0,1,2,3,4];
+  if(Math.abs(turn)<180)return K.map(k=>[pts.map(q=>[q[0],q[1]+360*k])]);
+  // The cap holds a pole: its edge crosses every longitude, close it there
+  if(turn<0)pts.reverse();
+  const pole=la0>0?90:-90,ring=[];
+  K.forEach(k=>pts.slice(0,-1).forEach(q=>ring.push([q[0],q[1]+360*k])));
+  ring.push([pole,ring[ring.length-1][1]],[pole,ring[0][1]]);
+  return [[ring]];
+}
+function drawNight(ts){
+  nightTs=ts;
+  if(!map)return;
+  if(!nightOn){if(nightPoly){nightPoly.forEach(x=>x.remove());nightPoly=null}return}
+  const at=ts===null?Date.now()/1000:ts;
+  if(nightPoly&&Math.abs(at-nightAt)<55)return;
+  nightAt=at;
+  const radii=[90,84,78,72];
+  if(nightPoly){nightPoly.forEach((x,i)=>x.setLatLngs(nightRings(at,radii[i])));return}
+  if(!map.getPane('night')){const e=map.createPane('night');e.style.zIndex=250;e.style.pointerEvents='none'}
+  nightPoly=radii.map(r=>L.polygon(nightRings(at,r),{pane:'night',stroke:false,
+    fillColor:'#0b1a33',fillOpacity:.09,interactive:false}).addTo(map));
+}
+setInterval(()=>{if(nightTs===null&&!document.hidden)drawNight(null)},60000);
 function mapIcon(r){
   // An earthquake Object is drawn with the quake symbol (\Q) whatever it was
   // sent with: one source sends \! (EMERGENCY) for M1 tremors (F-2026-12-06-01)
@@ -2442,6 +2516,7 @@ function tlDrawScale(){
     ? 'linear-gradient(to right,'+stops.join(',')+')' : 'none';
 }
 function tlSetLabel(ts){
+  drawNight(ts);
   const l=$('tl-label');
   if(ts===null){l.textContent=t('tl_live');l.classList.remove('hist')}
   else{const d=new Date(ts*1000);const p2=n=>String(n).padStart(2,'0');
@@ -3485,6 +3560,8 @@ async function showDetail(r){
   const sc=String(r.callsign).replace(/'/g,'');
   html+='<div class="sil-ev"><a onclick="staEvidence(\''+sc+'\',0,this)">⬇ '+t('sil_dl')
        +'</a><a onclick="staEvidence(\''+sc+'\',1,this)">📋 '+t('sil_cp')+'</a></div>';
+  // An address of its own to send to somebody (public app only)
+  if(window.PUBLIC)html+='<div class="sil-ev"><a href="/station/'+encodeURIComponent(r.callsign)+'?lang='+lang+'">🔗 '+t('sd_page')+'</a></div>';
   $('sd-body').innerHTML=html;
   const dc=dotClass(r);
   const statusText=dc==='on'?t('sta_online'):dc==='off'?t('sta_offline'):t('sta_db_only');
@@ -3771,6 +3848,14 @@ function toggleSidebar(){
       const c=L.latLngBounds(locBounds(loc)).getCenter();let n=0;
       const tp=setInterval(()=>{n++;const rc=silRects[loc.slice(0,4)];
         if(rc||n>25){clearInterval(tp);if(rc&&map.getBounds().contains(c))rc.openPopup()}},300)}},300)})();
+  // ?s=N0CALL-7 opens the map on that station: the station page's own link
+  // back. Through the search, so a NOLOOKUP station is not found here either.
+  (function(){const q=(new URLSearchParams(location.search).get('s')||'').trim();
+    if(!q||/[*?]/.test(q))return;switchTab('map');
+    const tm=setInterval(async()=>{if(!(map&&map.getSize().x>0))return;clearInterval(tm);
+      mapFitted=true;
+      try{const r=await api('GET','/api/search?q='+encodeURIComponent(q));
+        const s=(r.results||[])[0];if(s)mapSearchGo(s)}catch(e){quiet(e)}},300)})();
   pollSilence();setInterval(pollSilence,15000);
 })();
 </script>
