@@ -65,14 +65,14 @@ async def run(tmp: Path) -> "list[str]":
     db = StationDB()
     rec(db, "N0CALL-7", 38.40, 27.10, comment=EVIL,
         station_type="gateway", last_gate="N9QUIET-10")
-    rec(db, "N1CALL-1", 38.50, 27.10, last_gate="T2EXAMPLE")
-    rec(db, "N1CALL-2", 38.42, 27.10)
-    rec(db, "N1CALL-3", 38.41, 27.10, ago=90000)      # a day and an hour
-    rec(db, "N1CALL-4", 40.40, 27.10)                 # 222 km away
+    rec(db, "N0CALL-11", 38.50, 27.10, last_gate="T2EXAMPLE")
+    rec(db, "N0CALL-12", 38.42, 27.10)
+    rec(db, "N0CALL-13", 38.41, 27.10, ago=90000)      # a day and an hour
+    rec(db, "N0CALL-14", 40.40, 27.10)                 # 222 km away
     rec(db, "N9QUIET-10", 38.41, 27.11)
     rec(db, 'OB<b>"J', 38.41, 27.12, is_object=True)
-    rec(db, "N2CALL-1", -17.0, 179.9)
-    rec(db, "N2CALL-2", -17.0, -179.9)
+    rec(db, "N0CALL-21", -17.0, 179.9)
+    rec(db, "N0CALL-22", -17.0, -179.9)
     app = web_gui._build_public_app(_Mgr(db, str(tmp / "aprsconfig.toml")))
     async with TestClient(TestServer(app)) as c:
         async def get(path):
@@ -93,7 +93,7 @@ async def run(tmp: Path) -> "list[str]":
             p.append("2: a NOLOOKUP station is told apart from an unheard one")
         if "N9QUIET" in t:
             p.append("2: a NOLOOKUP station is named on another's page")
-        g = (await get("/station/N1CALL-1"))[1]
+        g = (await get("/station/N0CALL-11"))[1]
         if "T2EXAMPLE" not in g or "/station/T2EXAMPLE" in g:
             p.append("2: an igate with no record is linked to a 404, or missing")
         o = await get("/station/OB%3Cb%3E%22J")
@@ -107,14 +107,14 @@ async def run(tmp: Path) -> "list[str]":
             p.append("4: the page is not noindex")
         if 'data-url="https://map.example.org/station/N0CALL-7"' not in t:
             p.append("4: the share link is not public_base_url's")
-        a, b = t.find(">N1CALL-2<"), t.find(">N1CALL-1<")
+        a, b = t.find(">N0CALL-12<"), t.find(">N0CALL-11<")
         if not 0 < a < b:
             p.append("5: nearby stations missing or not nearest first")
-        for bad, why in (("N1CALL-3", "older than 24 h"), ("N1CALL-4", "222 km away"),
+        for bad, why in (("N0CALL-13", "older than 24 h"), ("N0CALL-14", "222 km away"),
                          ("OB&lt;", "an object")):
             if bad in t:
                 p.append(f"5: nearby lists {bad}, {why}")
-        if ">N2CALL-2<" not in (await get("/station/N2CALL-1"))[1]:
+        if ">N0CALL-22<" not in (await get("/station/N0CALL-21"))[1]:
             p.append("5: nearby does not cross the 180th meridian")
     page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
     if "if(window.PUBLIC)html+='<div class=\"sil-ev\"><a href=\"/station/'" not in page:
