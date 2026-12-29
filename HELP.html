@@ -1063,6 +1063,7 @@ if(t==="dark"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.c
       <tr><td><span class="field-name">Halka açık sayfa adresi</span></td><td>Sayfanın kendi adresi, örn. <code>https://map.example.org/</code>. Girilirse sayfanın ve <code>/sitemap.xml</code>'in asıl (canonical) adresi olur; sayfa birden çok adla açılıyorsa arama motorları için önemlidir.</td><td><span class="badge opt">İsteğe bağlı</span></td></tr>
       <tr><td><span class="field-name">Veri iletişim e-postası</span></td><td>Ziyaretçinin bu kurulumun tuttuğu veriyi sorabileceği ya da sildirebileceği adres. Girilirse Hakkında kutusu neyin tutulduğunu ve bu adresi gösterir.</td><td><span class="badge opt">İsteğe bağlı</span></td></tr>
       <tr><td><span class="field-name">Gizlilik bildirimi bağlantısı</span></td><td>Gizlilik bildiriminizin adresi; Hakkında kutusu veri iletişiminin yanında ona bağlanır.</td><td><span class="badge opt">İsteğe bağlı</span></td></tr>
+      <tr><td><span class="field-name">Hareket izi (saat)</span></td><td>İstasyonun herkese açık sayfasında çizilen hareketin kaç saat tutulacağı. 0 iken hiçbir şey kaydedilmez ve tutulan iz silinir. <code>NOLOOKUP</code> gönderen istasyonun izi tutulmaz. Açmadan önce gizlilik bildiriminizde belirtin.</td><td><span class="badge opt">İsteğe bağlı</span></td></tr>
     </table>
     <div class="callout warn" style="margin-top:12px;">
       <strong>Sadece bu portu dışarı açın</strong>
@@ -2124,6 +2125,7 @@ if(t==="dark"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.c
       <tr><td><span class="field-name">Public page address</span></td><td>The page's own address, e.g. <code>https://map.example.org/</code>. Set, it is the canonical URL of the page and of <code>/sitemap.xml</code>, which matters to search engines when the page answers under several names.</td><td><span class="badge opt">Optional</span></td></tr>
       <tr><td><span class="field-name">Data contact email</span></td><td>Where a visitor asks about, or for removal of, the data this instance keeps. Set, the About box states what is kept and gives this address.</td><td><span class="badge opt">Optional</span></td></tr>
       <tr><td><span class="field-name">Privacy notice link</span></td><td>The address of your privacy notice; the About box links to it beside the data contact.</td><td><span class="badge opt">Optional</span></td></tr>
+      <tr><td><span class="field-name">Movement track (hours)</span></td><td>How many hours of movement are kept and drawn on a station's public page. At 0 nothing is recorded and a kept track is deleted. Stations that sent <code>NOLOOKUP</code> are never recorded. State it in your privacy notice before turning it on.</td><td><span class="badge opt">Optional</span></td></tr>
     </table>
     <div class="callout warn" style="margin-top:12px;">
       <strong>Only forward this port</strong>

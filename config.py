@@ -21,7 +21,7 @@ from typing import Any
 
 # Single source of truth for the application version.
 # Imported by aprs_connection.py (for the APRS-IS login banner) and gui.py.
-VERSION = "3.3.54"
+VERSION = "3.3.55"
 
 # The APRS destination ("tocall") on every packet this program sends -
 # message replies, acks, bridged messages, status and the beacon. APRAGT is
@@ -173,6 +173,10 @@ DEFAULTS: dict[str, Any] = {
     # A privacy notice for the public page, kept wherever the operator keeps
     # it. Set, the About box links to it beside the data contact.
     "public_privacy_url": "",
+    # Hours of movement shown on a station's public page (0 = nothing is
+    # recorded, and what was is deleted). A track shows where somebody lives
+    # and when they leave, so it is off unless the operator asks for it.
+    "track_hours": 0,
     "monitor": {
         "enabled": False,
         "watch_callsigns": [],

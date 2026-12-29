@@ -988,7 +988,9 @@ follows the ordinary path to the model. `tools/check_selflookup.py` holds all
 four of those, plus the rule that a position never travels without its age.
 
 Proximity search, movement history, notifications and third-party lookup
-remain out of scope, and the check is what keeps them out.
+remain out of scope, and the check is what keeps them out. (For the gateway.
+Since v3.3.55 a station's public page shows its last 24 h of movement; the
+gateway does not read it, `check_station_track.py`.)
 
 ### Why it was parked
 

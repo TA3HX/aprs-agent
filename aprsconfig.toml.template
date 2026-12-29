@@ -86,8 +86,8 @@ public_subtitle = ""
 # Empty = no link shown.
 public_home_url = ""
 # Optional data-contact address. When set, the public page's About box shows
-# what this program keeps (station records with no time limit, messages and
-# history for 14 days, NOLOOKUP) and where to ask for a record to be removed.
+# what this program keeps (station records for 30 days, messages and history
+# for 14 days, tracks if on, NOLOOKUP) and where to ask for a record to be removed.
 # Empty = no data note.
 public_contact_email = ""
 # Optional: the public page's own address, e.g. "https://map.example.org/".
@@ -97,6 +97,11 @@ public_base_url = ""
 # Optional: a privacy notice. When set, the About box links to it beside the
 # data contact. Empty = no link.
 public_privacy_url = ""
+# Hours of movement drawn on a station's public page, /station/<callsign>
+# (at most 168). 0 = off: nothing is recorded and an existing track file is
+# deleted. A track shows where somebody lives and when they leave: say so in
+# your privacy notice first. Stations that sent NOLOOKUP are never recorded.
+track_hours = 0
 
 
 # =============================================================================

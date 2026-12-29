@@ -3394,6 +3394,8 @@ async def public_llms(request: web.Request) -> web.Response:
         "  station was last heard, then only its callsign, for the count of",
         "  stations ever tracked; messages and silence, propagation and hazard",
         "  history for 14 days.",
+        *([f"- A station's page shows its movement in the last {th} hours; older",
+           "  points are deleted."] if (th := cfg.get("track_hours", 0)) else []),
         "- Software: APRS-Agent, open source (MIT):"
         " https://github.com/TA3HX/aprs-agent",
         f"- Atom feed of silence alerts and quake rings: {_public_base(request, cfg)}"
@@ -4132,7 +4134,7 @@ async def embed_builder(request: web.Request) -> web.Response:
 # ── Station page (2026-12-28) ───────────────────────────────────────────────
 # /station/N0CALL-7: one station at an address that can be sent to somebody.
 # It shows the record the map's detail panel shows and the stations heard near
-# it, nothing that is stored for this page. Not for search engines (noindex):
+# it, and where it moved in the last track_hours (0 = not recorded). Not for search engines (noindex):
 # a record leaves after 30 days unheard, and a search index would outlive it.
 # A station that sent NOLOOKUP gets the same 404 as one never heard.
 _STATION_NEAR_KM = 60.0
@@ -4141,6 +4143,7 @@ _STATION_T = {
            "seen": "Last heard", "first": "First heard", "pos": "Position",
            "loc": "Locator", "place": "Place", "type": "Type", "freq": "Frequency",
            "pk": "Packets", "gate": "Last igate", "cmt": "Comment", "wx": "Weather",
+           "track": "Movement in the last {h} h", "tracknote": " Movement is kept for {h} hours, then deleted.",
            "nopos": "No position known, so there is no map.",
            "near": "Heard nearby in 24 h", "near0": "No other station heard within {km} km in 24 h.",
            "map": "Open on the live map", "copy": "Copy link", "copied": "Copied",
@@ -4151,6 +4154,7 @@ _STATION_T = {
            "seen": "Son duyulma", "first": "İlk duyulma", "pos": "Konum",
            "loc": "Locator", "place": "Yer", "type": "Tür", "freq": "Frekans",
            "pk": "Paket", "gate": "Son igate", "cmt": "Yorum", "wx": "Hava",
+           "track": "Son {h} saatteki hareket", "tracknote": " Hareket izi {h} saat tutulur, sonra silinir.",
            "nopos": "Bilinen bir konumu yok, bu yüzden harita gösterilmiyor.",
            "near": "Yakında duyulanlar (24 saat)", "near0": "24 saatte {km} km içinde başka istasyon duyulmadı.",
            "map": "Canlı haritada aç", "copy": "Bağlantıyı kopyala", "copied": "Kopyalandı",
@@ -4233,13 +4237,23 @@ if(cp&&navigator.clipboard){cp.hidden=false;cp.onclick=function(){
  navigator.clipboard.writeText(cp.dataset.url).then(function(){var o=cp.textContent;
  cp.textContent=cp.dataset.done;setTimeout(function(){cp.textContent=o},1800)})}}
 var mk=null,m=document.getElementById("m");
-if(m&&window.L){var ll=[+m.dataset.lat,+m.dataset.lon],map=L.map(m).setView(ll,11);
+if(m&&window.L){var ll=[+m.dataset.lat,+m.dataset.lon],map=L.map(m,{preferCanvas:true}).setView(ll,11);
  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,
  referrerPolicy:"strict-origin-when-cross-origin",
  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
  var sy=document.querySelector("h1 .sym");
  mk=L.marker(ll,{icon:L.divIcon({html:sy?sy.outerHTML:"",className:"",iconSize:[24,24],
  iconAnchor:[12,12]}),keyboard:false}).addTo(map);
+ var tj=document.getElementById("track");
+ if(tj){var all=[ll];JSON.parse(tj.textContent).forEach(function(s){
+  var g=s.map(function(p){return[p[1],p[2]]});all=all.concat(g);
+  L.polyline(g,{color:"#fff",weight:6,opacity:.8,interactive:false}).addTo(map);
+  L.polyline(g,{color:"#b0413e",weight:3,interactive:false}).addTo(map);
+  s.forEach(function(p){L.circleMarker([p[1],p[2]],{radius:4,color:"#b0413e",weight:2,
+   fillColor:"#fff",fillOpacity:1}).bindTooltip(function(){
+   return new Date(p[0]*1000).toLocaleString(tr?"tr-TR":undefined,
+   {dateStyle:"short",timeStyle:"short"})}).addTo(map)})});
+  map.fitBounds(all,{padding:[28,28],maxZoom:14})}
  L.circleMarker(ll,{radius:17,color:"#b0413e",weight:3,fill:false,interactive:false}).addTo(map)}
 setInterval(function(){if(document.hidden)return;
  fetch("/api/stations/"+encodeURIComponent(d.call)).then(function(r){return r.ok?r.json():null})
@@ -4320,7 +4334,19 @@ async def station_page(request: web.Request) -> web.Response:
             % (r["first_seen"], utc(r["first_seen"])))
     add("pk", '<span id="pk">%d</span>' % (r.get("packet_count") or 0))
     add("cmt", esc(r.get("comment") or ""), "w")
-    near = ""
+    near, track, hours = "", "", db.track_hours
+    if has_pos and hours:
+        lines, km = await asyncio.get_running_loop().run_in_executor(
+            None, db.track, _track_path(mgr), call)
+        if lines:
+            facts.insert(-1 if r.get("comment") else len(facts),
+                         '<div><dt>%s</dt><dd>%.1f km</dd></div>'
+                         % (esc(T["track"].format(h=hours)), km))
+            # Numbers only, so nothing off the air is in this script element
+            track = ('<script type="application/json" id="track">%s</script>'
+                     % json.dumps([[[t, round(a, 5), round(o, 5)]
+                                    for t, a, o in ln] for ln in lines],
+                                  separators=(",", ":")))
     if has_pos:
         await _slim_ready(db)
         rows = await asyncio.get_running_loop().run_in_executor(
@@ -4369,9 +4395,10 @@ async def station_page(request: web.Request) -> web.Response:
         % (esc(quote(call, safe="")), ql, esc(T["map"]), esc(base + path),
            esc(T["copied"]), esc(T["copy"]), esc(quote(call, safe="")))
         + "<dl>" + "".join(facts) + "</dl>"
-        + ('<div id="m" data-lat="%s" data-lon="%s"></div>' % (r["lat"], r["lon"])
+        + ('<div id="m" data-lat="%s" data-lon="%s"></div>' % (r["lat"], r["lon"]) + track
            if has_pos else "<p>%s</p>" % esc(T["nopos"]))
-        + near + '<p class="note">%s</p></main>' % esc(T["note"])
+        + near + '<p class="note">%s</p></main>' % esc(
+            T["note"] + (T["tracknote"].format(h=hours) if hours else ""))
         + "<script>" + _STATION_JS + "</script></body></html>")
     return web.Response(text=body, content_type="text/html", charset="utf-8",
                         headers={**_NO_CACHE, "X-Robots-Tag": "noindex",
@@ -4479,6 +4506,8 @@ async def info(request: web.Request) -> web.Response:
         "public_home_url": cfg.get("public_home_url", ""),
         "public_contact_email": cfg.get("public_contact_email", ""),
         "public_privacy_url": cfg.get("public_privacy_url", ""),
+        # The About box states how long a track is kept
+        "track_hours": mgr._station_db.track_hours,
         # Which modules are actually doing something right now — none of
         # this is sensitive (no keys/paths), so it's exposed on the public
         # app too. Kept separate from the "Running" action bar, which the
@@ -6183,6 +6212,28 @@ def _rss_mb() -> Optional[float]:
     return None
 
 
+def _track_path(mgr: "AgentManager") -> str:
+    """The track file, beside the station database and never inside it."""
+    return str(Path(mgr.config_path).with_name("aprs_tracks.db"))
+
+
+def _track_settings(mgr: "AgentManager") -> None:
+    """track_hours and the NOLOOKUP list, as they are now; a change needs no
+    restart. A config that cannot be read leaves both as they were."""
+    try:
+        hours = int(mgr.get_config().get("track_hours", 0) or 0)
+    except (Exception, SystemExit):
+        return
+    mgr._station_db.track_optout = _optout_calls(mgr)
+    mgr._station_db.track_hours = min(max(hours, 0), 168)
+
+
+async def _flush_tracks(mgr: "AgentManager", prune: bool = False) -> None:
+    _track_settings(mgr)
+    await asyncio.get_running_loop().run_in_executor(
+        None, mgr._station_db.flush_tracks, _track_path(mgr), prune)
+
+
 async def _persist_loop(mgr: "AgentManager") -> None:
     """Flush station records to SQLite once a minute; every 10 minutes also
     record a silence-cell snapshot for the map timeline."""
@@ -6218,6 +6269,10 @@ async def _persist_loop(mgr: "AgentManager") -> None:
                           f"not heard for 30 days", file=sys.__stderr__)
             except Exception as e:
                 print(f"[station-db] prune failed: {e}", file=sys.__stderr__)
+        try:
+            await _flush_tracks(mgr, prune=tick % 10 == 1)
+        except Exception as e:
+            print(f"[station-db] track save failed: {e}", file=sys.__stderr__)
         if mgr.running:
             # Checkpoint the lifelong counter so a crash costs at most a minute
             await asyncio.get_event_loop().run_in_executor(None, mgr._save_uptime)
@@ -6279,6 +6334,7 @@ async def _persist_loop(mgr: "AgentManager") -> None:
 
 async def on_startup(app: web.Application) -> None:
     mgr: AgentManager = app["manager"]
+    _track_settings(mgr)
     # Kept running, not merely started (AUDIT-2026-10-08 F1): the log task is
     # the one whose death cost twelve hours on 2026-10-07.
     app["log_task"] = mgr.keep_running("log", mgr.broadcast_logs)
@@ -6347,6 +6403,7 @@ async def on_shutdown(app: web.Application) -> None:
         mgr.stop()
     try:
         mgr._station_db.save_sqlite(mgr._sta_db_path)
+        mgr._station_db.flush_tracks(_track_path(mgr))
         mgr._save_uptime()
     except Exception:
         pass

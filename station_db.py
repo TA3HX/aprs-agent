@@ -1306,7 +1306,7 @@ class StationRecord:
         "self_beacon",     # True = this agent's own Fixed Beacon (see below)
         "is_object",       # True = APRS Object packet (event advisory, not infra)
         "position_unreadable",  # sends a position we cannot read (F-2026-10-10-03)
-        "unsaved",         # heard since the last flush to SQLite (not persisted)
+        "track_ref", "unsaved",         # heard since the last flush to SQLite (not persisted)
         "slim_dirty",      # queued for its map row (StationDB.slim_mark)
         "_qo_key",         # (is_object, comment) quake_obj was worked out for
         "_qo",             # and its answer (not persisted)
@@ -1372,6 +1372,8 @@ class StationRecord:
         # Persisted to SQLite — the flag must survive the hourly-update
         # restarts, or every deploy would re-arm this false-positive class.
         self.is_object: bool = False
+        # (ts, lat, lon) the next track point is measured from (_note_track)
+        self.track_ref: Optional[tuple] = None
         self.unsaved: bool = True
         self.slim_dirty: bool = False
         self._qo_key: Optional[tuple] = None
@@ -1694,6 +1696,12 @@ class StationDB:
         self.stored_newest_seen: float = 0.0
         # Pruned callsigns that have not come back (count_ever)
         self.gone_count: int = 0
+        # Movement tracks (2026-12-29). Hours a point is kept, 0 = none is
+        # recorded; the base calls that sent NOLOOKUP; points waiting for the
+        # minute flush. The owner of the config sets the first two.
+        self.track_hours: int = 0
+        self.track_optout: frozenset = frozenset()
+        self._track_buf: deque = deque(maxlen=50000)
         self._breaks: deque = deque(maxlen=200)
         # (stations unheard across a break and not yet judged, newest break
         # end) from the last silence_cells() walk.
@@ -1875,6 +1883,8 @@ class StationDB:
                     self._breaks.popleft()
             self.last_ingest_ts = now
         if not own:
+            if self.track_hours:
+                self._note_track(parsed, rec, prev)
             self._ingest_prop_link(parsed, rec, prev)
             self._note_hazard(parsed, rec)
         return rec
@@ -3279,6 +3289,120 @@ class StationDB:
                 out.append({"n": cnt, "lat": round(slat / cnt, 5),
                             "lon": round(slon / cnt, 5)})
         return out, total
+
+    # A track point is at least this far and this long after the one before:
+    # GPS jitter and a digipeated copy of one beacon draw nothing.
+    TRACK_MIN_KM = 0.1
+    TRACK_MIN_S = 30
+    # Faster than an airliner in a tailwind: a wrong position, or two devices
+    # under one callsign. The line is broken there, not drawn.
+    TRACK_MAX_KMH = 1200.0
+
+    def _note_track(self, parsed: dict[str, Any], rec: StationRecord,
+                    prev: Optional[tuple]) -> None:
+        """Queue a point when the station moved. The place it left is written
+        with the first one, so a trip starts where it began."""
+        if "lat" not in parsed or rec.db_record is not None or prev is None:
+            return
+        ref = rec.track_ref
+        if ref is None:
+            if prev[0] == rec.lat and prev[1] == rec.lon:
+                return                          # has not moved at all
+            ref = rec.track_ref = (int(prev[2]), prev[0], prev[1], False)
+        ts = int(rec.last_seen)
+        if (ts - ref[0] < self.TRACK_MIN_S or self._haversine_km(
+                ref[1], ref[2], rec.lat, rec.lon) < self.TRACK_MIN_KM):
+            return
+        for name in (rec.callsign, parsed.get("object_sender") or ""):
+            if str(name).split("-")[0].upper() in self.track_optout:
+                return
+        if not ref[3]:
+            self._track_buf.append((rec.callsign,) + ref[:3])
+        self._track_buf.append((rec.callsign, ts, rec.lat, rec.lon))
+        rec.track_ref = (ts, rec.lat, rec.lon, True)
+
+    def flush_tracks(self, path: str, prune: bool = False) -> int:
+        """Write the queued points to the track file and drop what may not
+        be there: every point of a NOLOOKUP station, and with prune=True
+        those older than track_hours. With tracks off the file is deleted.
+        A file of its own, so a database backup does not keep points past
+        their time; deleted rows are overwritten, not only unlinked."""
+        if not self.track_hours:
+            self._track_buf.clear()
+            for suffix in ("", "-wal", "-shm"):
+                Path(path + suffix).unlink(missing_ok=True)
+            return 0
+        cut = int(time.time()) - self.track_hours * 3600
+        optout, rows = self.track_optout, []
+        while self._track_buf:
+            p = self._track_buf.popleft()
+            if p[1] >= cut and p[0].split("-")[0].upper() not in optout:
+                rows.append(p)
+        con = _connect(path)
+        try:
+            con.execute("PRAGMA secure_delete=ON")
+            con.execute("CREATE TABLE IF NOT EXISTS tracks (callsign TEXT, "
+                        "ts INTEGER, lat REAL, lon REAL, "
+                        "PRIMARY KEY (callsign, ts)) WITHOUT ROWID")
+            con.executemany("INSERT OR REPLACE INTO tracks VALUES (?,?,?,?)", rows)
+            for base in optout:
+                # "-" to "." is every SSID of the call and nothing else
+                con.execute("DELETE FROM tracks WHERE callsign = ? OR "
+                            "(callsign >= ? AND callsign < ?)",
+                            (base, base + "-", base + "."))
+            if prune:
+                con.execute("DELETE FROM tracks WHERE ts < ?", (cut,))
+            con.commit()
+        except sqlite3.Error:
+            self._track_buf.extendleft(reversed(rows))
+            raise
+        finally:
+            con.close()
+        return len(rows)
+
+    def track(self, path: str, callsign: str
+              ) -> "tuple[list[list[tuple]], float]":
+        """One station's kept points as lines, oldest first, and their length
+        in km. A position no vehicle could have reached is left out when the
+        next one fits the line again - one bad fix, or a second device under
+        the call - and starts a new line when the station stays there."""
+        if not self.track_hours or not Path(path).exists():
+            return [], 0.0
+        cut = int(time.time()) - self.track_hours * 3600
+        try:
+            con = _connect(path, readonly=True)
+            try:
+                pts = con.execute(
+                    "SELECT ts, lat, lon FROM tracks WHERE callsign = ? AND "
+                    "ts >= ? ORDER BY ts", (callsign, cut)).fetchall()
+            finally:
+                con.close()
+        except sqlite3.Error:
+            return [], 0.0
+        rec = self._stations.get(callsign)
+        if (pts and rec is not None and rec.lat is not None
+                and rec.last_seen > pts[-1][0]
+                and (rec.lat, rec.lon) != tuple(pts[-1][1:])):
+            pts.append((int(rec.last_seen), rec.lat, rec.lon))
+        lines, km = [], 0.0
+
+        def step(a: tuple, b: tuple) -> Optional[float]:
+            d = self._haversine_km(a[1], a[2], b[1], b[2])
+            fast = d * 3600.0 / max(b[0] - a[0], 1) > self.TRACK_MAX_KMH
+            return None if fast else d
+
+        for i, p in enumerate(pts):
+            if lines:
+                d = step(lines[-1][-1], p)
+                if d is not None:
+                    lines[-1].append(p)
+                    km += d
+                    continue
+                if (i + 1 < len(pts)
+                        and step(lines[-1][-1], pts[i + 1]) is not None):
+                    continue
+            lines.append([p])
+        return [ln for ln in lines if len(ln) > 1], km
 
     def heard_near(self, lat: float, lon: float, max_km: float = 60.0,
                    max_age_s: float = 86400.0, limit: int = 10,
