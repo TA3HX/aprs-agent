@@ -38,6 +38,7 @@ from aiohttp import WSCloseCode, web
 
 import config as cfg_module
 import aprs_connection
+import cell_places
 import live_apply
 import extension_server as ext_server_module
 from extensions import ExtensionRegistry
@@ -415,7 +416,15 @@ def _heard_again(st) -> bool:
     return st is None or not (st["silent"] or st.get("unknown"))
 
 
-async def silence_cells_cached(db, history_path: str = "") -> list:
+# A reader is given the last reading up to this age while a new one is built.
+# The scan rebuilds every five minutes, so older means that failed or the feed
+# was deaf in between: then a reader waits.
+_CELLS_STALE_OK_S = 600.0
+_cells_tasks: "set[asyncio.Task]" = set()
+
+
+async def silence_cells_cached(db, history_path: str = "",
+                               fresh: bool = False) -> list:
     """silence_cells() off the event loop, shared by every caller.
 
     The history path is what turns on the narrower definition of `alert`: with
@@ -434,6 +443,12 @@ async def silence_cells_cached(db, history_path: str = "") -> list:
     The window scales with the measured build, as it does for the station
     cache: a rebuild that takes longer than its own TTL can never finish
     before the next caller starts another one.
+
+    Past the window a reader gets the last reading at once and the rebuild
+    runs behind it: beside the feed it took 25-52 s at times, and a page
+    opened then had no alert row and no squares for as long
+    (F-2026-12-29-01). fresh=True waits for it - the scan that raises and
+    clears alerts judges only a current reading.
     """
     global _cells_cache
 
@@ -449,6 +464,13 @@ async def silence_cells_cached(db, history_path: str = "") -> list:
     now = time.time()
     if built_at and now - built_at < max(_CELLS_MIN_TTL_S, build_s * 4):
         return cells
+    if built_at and not fresh and now - built_at < _CELLS_STALE_OK_S:
+        if not _get_cells_lock().locked():
+            task = asyncio.get_running_loop().create_task(
+                silence_cells_cached(db, history_path, fresh=True))
+            _cells_tasks.add(task)
+            task.add_done_callback(_cells_tasks.discard)
+        return cells
 
     async with _get_cells_lock():
         # Another caller may have rebuilt it while this one waited.
@@ -458,12 +480,12 @@ async def silence_cells_cached(db, history_path: str = "") -> list:
             return cells
         t0 = time.time()
         try:
-            fresh = await asyncio.get_event_loop().run_in_executor(
+            built = await asyncio.get_event_loop().run_in_executor(
                 None, lambda: db.silence_cells(history_path=history_path))
         except Exception:
             return cells
-        _cells_cache = (time.time(), time.time() - t0, fresh)
-        return fresh
+        _cells_cache = (time.time(), time.time() - t0, built)
+        return built
 
 
 def _fetch_quakes() -> list:
@@ -1780,7 +1802,8 @@ class AgentManager:
                     self._log_both(f"[quake] watch scan failed: {e}")
                 # Off the loop like everything else: this loop runs beside the
                 # HTTP handlers, so a synchronous scan here stalls them too.
-                cells = await silence_cells_cached(self._station_db, self._sta_db_path)
+                cells = await silence_cells_cached(
+                    self._station_db, self._sta_db_path, fresh=True)
 
                 # F-35: no feed, no judgement — and no announcements either.
                 # Everything below this point either raises an alert or retracts
@@ -2603,7 +2626,7 @@ class AgentManager:
                      f"not visible to this agent, so its own state is unknown")
         else:
             icon, cause = "🔴", "Regional silence — possible outage"
-        msg = (f"{icon} SILENCE ALERT — {c['cell']}\n"
+        msg = (f"{icon} SILENCE ALERT — {cell_places.label(c['cell'])}\n"
                f"{c['silent']} of {c['baseline']} stations silent "
                f"({int(c['ratio'] * 100)}%)\n{cause}\n"
                f"Stations: {', '.join(c['silent_calls'][:8])}")
@@ -2631,7 +2654,7 @@ class AgentManager:
             tag = (" (igate)" if c["cause"] == "igate"
                    else " (one shared gate)" if c["cause"] == "shared_gate"
                    else "")
-            line = (f"{icon} {hhmm} {c['cell']} — {c['silent']}/"
+            line = (f"{icon} {hhmm} {cell_places.label(c['cell'])} — {c['silent']}/"
                     f"{c['baseline']} silent{tag}")
             # The strongest candidate only: a digest can carry a dozen cells.
             # The host sends digests, and until F-2026-10-10-01 they carried
@@ -3462,7 +3485,8 @@ async def silence_feed(request: web.Request) -> web.Response:
                 "id": "tag:aprsagent.com,2026:silence/%s/%d" % (c["cell"], int(since)),
                 "updated": since,
                 "title": (("%s: bölgesel sessizlik" if tr else
-                           "%s: regional silence") % c["cell"]),
+                           "%s: regional silence")
+                          % cell_places.label(c["cell"], tr)),
                 "summary": _status_text(c["cell"], {"cell": cell}, tr),
                 "link": base + "?q=" + c["cell"]})
     for w in list(mgr._quake_watches.values()):
@@ -4935,6 +4959,7 @@ async def get_silence(request: web.Request) -> web.Response:
     cells = [c for c in all_cells if c.get("threshold_met") and c.get("bounds")]
     for c in cells:
         c["ai_note"] = mgr._silence_ai_notes.get(c["cell"], "")
+        c["place"] = cell_places.place(c["cell"])
         # "since" is the start of the current alert *episode*, not the
         # longest-silent individual station in the cluster — a cell that
         # recovered and re-alerted should show the new episode's start, not
@@ -5281,7 +5306,8 @@ async def get_missing(request: web.Request) -> web.Response:
     # can be free. Hashing the built payload is the honest validator here: it
     # cannot go stale or claim a match that is not one, and at this size it
     # costs well under a millisecond.
-    body = json.dumps({"missing": out}, separators=(",", ":"))
+    places = {c: cell_places.place(c) for c in {m["cell"] for m in out} if c}
+    body = json.dumps({"missing": out, "places": places}, separators=(",", ":"))
     etag = '"' + hashlib.sha1(body.encode("utf-8")).hexdigest()[:24] + '"'
     if request.headers.get("If-None-Match") == etag:
         return web.Response(status=304, headers={"ETag": etag})
@@ -6038,6 +6064,8 @@ async def get_silence_history(request: web.Request) -> web.Response:
         ts = 0
     snap = await asyncio.get_running_loop().run_in_executor(
         None, station_db_module.load_silence_history, mgr._sta_db_path, ts)
+    for c in snap.get("cells") or []:
+        c["place"] = cell_places.place(c.get("cell", ""))
     return web.json_response(snap)
 
 

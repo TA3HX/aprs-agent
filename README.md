@@ -896,6 +896,7 @@ aprs-agent/
 ├── aprs_connection.py           # APRS-IS TCP connection with auto-reconnect
 ├── extension_server.py          # Local TCP server for external clients
 ├── packet_parser.py             # Rule-based APRS packet parser (coord→locator, freq, tone, Object packets, wx…)
+├── cell_places.py               # Place name for a Maidenhead square (table in static/)
 ├── station_db.py                # In-memory station registry; Turkey Repeaters DB enrichment; online/offline detection; AI analysis queue
 ├── extensions/
 │   ├── __init__.py              # Extension base class and registry
@@ -910,6 +911,7 @@ aprs-agent/
 │   └── fixed_beacon.py          # Periodic position beacon
 ├── static/
 │   ├── index.html               # Web GUI frontend (HTML/CSS/JS)
+│   ├── cell_places.tsv          # City per square, from GeoNames (CC BY 4.0)
 │   ├── manifest.json            # PWA install manifest
 │   ├── sw.js                    # Service worker: kill switch only (unregisters itself; no caching)
 │   ├── icon-192.png             # PWA icon 192 px

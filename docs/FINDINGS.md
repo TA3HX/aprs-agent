@@ -10523,3 +10523,31 @@ carry no credits.
 **Check:** `check_license_credits.py` fails 3 ways on the previous tree:
 `LICENSE` not plain MIT, `CREDITS.md` missing, release file list without
 it.
+
+## F-2026-12-29-01 — a freshly opened map showed no silence alerts for 25 seconds
+
+**Seen:** on 2026-12-29 the map was open with neither the alert row nor any
+square, while the server held 10 alerting cells. The access log has the page's
+`/api/silence` request at 08:55:41 and its `/api/missing` request, which the
+page sent only after that answer, at 08:56:06.
+
+**Measured** the same morning on the live server, 90 s of requests to the
+local port: `/api/silence` median 0.53 s, 90th percentile 2.7 s, longest
+52.4 s.
+
+**Cause:** past the cache window (10 s, or four builds) the next reader waited
+for the rebuild, and every other reader waited on the same lock. The registry
+walk shares the interpreter with the feed, so its length varies. Until the
+answer the page showed nothing, which reads as "no alerts".
+
+**Change, v3.3.56:** a reader gets the last reading, up to 10 minutes old, and
+the rebuild runs behind it. The scan that raises and clears alerts still waits
+for a current reading. The page asks for the alerts and the missing list side
+by side, and the row says it is checking until the first answer.
+
+**Cost:** after a quiet spell the first visitor sees squares up to about five
+minutes old, until the next poll 15 s later. The first request after a restart
+still waits. Why one rebuild takes 50 s and the next under 1 s was not
+measured.
+
+**Check:** `check_cells_stale.py`, fails 5 ways on v3.3.55.

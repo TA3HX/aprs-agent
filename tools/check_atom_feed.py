@@ -99,7 +99,7 @@ async def main() -> int:
         rels = {l.get("rel") for l in root.findall(A + "link")}
         if not {"self", "alternate"} <= rels or not root.findtext(A + "updated"):
             p.append(f"feed links/updated missing: {rels}")
-        km38 = next((e for e in es if e["title"].startswith("KM38")), None)
+        km38 = next((e for e in es if "(KM38):" in e["title"]), None)
         if not km38 or "9 of 31" not in km38["summary"] \
                 or km38["link"] != "https://map.example.org/?q=KM38":
             p.append(f"KM38 entry: {km38}")
@@ -118,8 +118,8 @@ async def main() -> int:
         _, es = entries(text)
         titles = [e["title"] for e in es]
         print(f"  grid=KM -> {titles}")
-        if any(t.startswith("FN31") or "Luzon" in t for t in titles) \
-                or not any(t.startswith("KM38") for t in titles) \
+        if any("(FN31):" in t or "Luzon" in t for t in titles) \
+                or not any("(KM38):" in t for t in titles) \
                 or not any("Aegean" in t for t in titles):
             p.append(f"grid filter: {titles}")
         st, _, _ = await fetch(c, "?grid=KM38,ZZ")
