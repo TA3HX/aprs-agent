@@ -10551,3 +10551,15 @@ still waits. Why one rebuild takes 50 s and the next under 1 s was not
 measured.
 
 **Check:** `check_cells_stale.py`, fails 5 ways on v3.3.55.
+
+## F-2026-12-29-02 — the timeline bar covered the map's source line
+
+The line naming OpenStreetMap and GeoNames was lifted by a fixed 56 px. The
+timeline bar's top edge is 67 px up on a desktop and 62 px on a phone, so the
+bar lay over 11 px and 6 px of a 17 px line. On a 390 px phone the line also
+ran 22 px under the legend button. Both sources require a readable credit.
+
+Fixed in v3.3.57: the bar's height is measured and observed, and without a bar
+there is no gap. Under 600 px the line wraps beside the button. Measured at
+1600, 1024, 390 and 360 px, with and without the bar: no overlap. Check:
+`check_map_room` 6, seen failing on v3.3.56 (it covers the lift, not the wrap).

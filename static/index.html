@@ -347,9 +347,12 @@ body.public .stat-bar .cell.diag{display:none!important}
    own line the track's width no longer depends on what the label says. */
 .tl-label{font-size:11px;color:#ccc;text-align:center;font-family:'Consolas',monospace;white-space:nowrap;line-height:1.2;height:13px}
 .tl-label.hist{color:#f5c211}
-/* Lift the attribution above the bottom-anchored timeline bar (which carries
-   the label row above the track, so it is one line taller than the control) */
-.leaflet-bottom.leaflet-right{margin-bottom:56px}
+/* The attribution sits on top of the timeline bar. The bar's height is
+   measured (initMap), not assumed: a fixed 56px left the bar covering half
+   of the line. No bar, no gap. */
+.leaflet-bottom.leaflet-right{margin-bottom:var(--tl-room,0px)}
+/* On a phone it wraps beside the legend button instead of running under it */
+@media(max-width:600px){.leaflet-bottom .leaflet-control-attribution{max-width:calc(100vw - 150px);text-align:right}}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#2a2a2a;color:#e8e8e8}
 /* Scrollable (maxHeight-capped) popups: Leaflet's default light borders */
 .leaflet-popup-scrolled{border-top:1px solid #454545;border-bottom:1px solid #454545}
@@ -1922,6 +1925,10 @@ function initMap(){
   // and the alert lists open above the map without the window changing, and
   // the strip the column had covered stayed without tiles (2026-10-07).
   if(window.ResizeObserver)new ResizeObserver(()=>{map.invalidateSize();fitWorldZoom()}).observe($('map'));
+  const tlBar=$('map-timeline'),tlRoom=()=>$('map').style.setProperty('--tl-room',
+    tlBar.offsetHeight?tlBar.offsetHeight+10+'px':'0px');   // 8 px below the bar, 2 above
+  tlRoom();
+  if(window.ResizeObserver)new ResizeObserver(tlRoom).observe(tlBar);
   setTimeout(()=>{map.invalidateSize();fitWorldZoom()},60);
   fitWorldZoom();
   renderMap();

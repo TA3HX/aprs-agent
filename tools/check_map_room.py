@@ -17,6 +17,8 @@ What must hold in static/index.html:
      for, and the shaded side is the dark one, in June, December and near an
      equinox, for sunset and the end of twilight
   5. the shading follows the timeline and has a remembered switch
+  6. the map's source line is lifted by the timeline bar's measured height; a
+     fixed 56 px left the bar covering half of it (2026-12-29)
 
 3 and 4 run the page's own functions in node; without node they are skipped
 and said so.
@@ -110,6 +112,12 @@ def main() -> int:
         p.append("5: the shading does not follow the timeline")
     if 'id="leg-night"' not in page or "aprs.night" not in page:
         p.append("5: no remembered switch for the shading")
+    lift = re.search(r"^\.leaflet-bottom\.leaflet-right\{margin-bottom:([^}]*)\}", page, re.M)
+    if not lift or "var(--tl-room" not in lift.group(1):
+        p.append("6: the source line is not lifted by the bar's measured height")
+    if not re.search(r"--tl-room',\s*tlBar\.offsetHeight", page) \
+            or "new ResizeObserver(tlRoom).observe(tlBar)" not in page:
+        p.append("6: nothing measures the timeline bar when it changes")
     for x in p:
         print("  FAIL  " + x)
     if not p:
