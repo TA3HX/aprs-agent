@@ -10563,3 +10563,48 @@ Fixed in v3.3.57: the bar's height is measured and observed, and without a bar
 there is no gap. Under 600 px the line wraps beside the button. Measured at
 1600, 1024, 390 and 360 px, with and without the bar: no overlap. Check:
 `check_map_room` 6, seen failing on v3.3.56 (it covers the lift, not the wrap).
+
+## F-2026-12-30-01 — the regional silence rule alerts as often on shuffled days as on real ones
+
+KM38 alerted at 18:58 local on 2026-12-29 with 20 stations listed. Ten had
+stopped before 09:00, three within the last hour; one was a program closed by
+its operator. Asked of the whole feed: raw packet log 2026-12-23 11:50 to
+12-30 00:00 UTC, 42,757 fixed stations, six days judged at 10-minute steps.
+
+The replay of the current rule contains 83 % of the alerting cells the live
+server stored, and gives KM38's two alerts at the recorded times. It leaves
+out the chronic demotion.
+
+**Shuffle test.** Every operator's record is rotated by a random number of
+whole days. Habits and hours stay; anything that struck neighbours together
+is gone, so an alert there is accumulation.
+
+| rule | real, episodes/day | shuffled (two runs) |
+|---|---|---|
+| current: half of the operators heard in 24 h are silent | 119.5 | 112.0 / 117.3 |
+| candidate | 1.5 | 0.5 / 0.5 |
+
+**Candidate.** Of the operators on the air 3 h ago, how many are silent now,
+against how many usually are: each operator's own drop rate over the rest of
+the record (6 h either side left out), times a factor for the local hour.
+Alert at 3 or more operators, 30 % of those on the air, and a Poisson tail of
+1e-4 or less. The local-witness condition is unchanged.
+
+**Synthetic outages**, 900 of 6 h in cells with 5 or more operators on the
+air; "staggered" stops half of the stations up to 4 h late (backup power).
+Share detected:
+
+| operators lost | current | candidate, at once | candidate, staggered |
+|---|---|---|---|
+| 50 % | 92-96 % | 83 % | 60 % |
+| 70 % | 100 % | 91 % | 86 % |
+| 90 % | 100 % | 95 % | 90 % |
+
+Median delay 60 min for both. The candidate raised nine episodes in six days.
+In six of them most of the stations stopped, and most came back, within the
+same 10 or 20 minutes; that shows a common cause, not which one (a shared
+server looks the same as a mains failure). KM38 is not among them.
+
+Limits: six days, holidays included; thresholds were chosen on the same data
+they are reported on; no confirmed outage to test against. Not decided, no
+code changed. Unlike the gate withdrawn in F-2026-10-05-03, late stops count.
