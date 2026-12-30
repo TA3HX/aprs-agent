@@ -7,6 +7,9 @@ feature; every item makes something that already exists tell the truth.
 The ordering principle: **fix what actively misinforms someone before fixing
 what merely under-informs them.**
 
+**Due 2027-01-13:** compare the silence rule on trial with the live one and
+decide (F-2026-12-30-02).
+
 ---
 
 ## WHERE THIS STANDS — 2026-09-29

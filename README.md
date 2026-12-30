@@ -897,6 +897,7 @@ aprs-agent/
 ├── extension_server.py          # Local TCP server for external clients
 ├── packet_parser.py             # Rule-based APRS packet parser (coord→locator, freq, tone, Object packets, wx…)
 ├── cell_places.py               # Place name for a Maidenhead square (table in static/)
+├── silence_trial.py             # Second silence rule, recorded only where aprs_silence_trial.db exists
 ├── station_db.py                # In-memory station registry; Turkey Repeaters DB enrichment; online/offline detection; AI analysis queue
 ├── extensions/
 │   ├── __init__.py              # Extension base class and registry

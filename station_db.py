@@ -14,6 +14,7 @@ import json
 import math
 import re
 import sqlite3
+import sys
 import threading
 import time
 from array import array
@@ -1706,6 +1707,9 @@ class StationDB:
         # (stations unheard across a break and not yet judged, newest break
         # end) from the last silence_cells() walk.
         self.silence_awaiting: tuple = (0, 0.0)
+        # The rule on trial beside the live one, recorded and shown nowhere
+        # (silence_trial.py, F-2026-12-30-01). None unless its file exists.
+        self.silence_trial: Optional[Any] = None
         # Shared get_slim() cache: the sort + per-station dict build is the
         # expensive part (O(n log n) over the whole registry) and identical
         # for every viewer regardless of their bbox/limit — with many
@@ -3884,7 +3888,15 @@ class StationDB:
         # Only alert cells: the timeline replay paints alert cells only, and
         # worldwide the "any silent station" criterion produced 1000+ rows
         # per 10-minute snapshot (~140k/day) for cells nobody would see.
-        cells = [c for c in self.silence_cells() if c["alert"]]
+        trial = self.silence_trial
+        seen: Optional[dict] = {} if trial is not None else None
+        cells = [c for c in self.silence_cells(seen=seen) if c["alert"]]
+        if trial is not None:
+            # A fault on trial must never cost the snapshot it rides on.
+            try:
+                trial.step(time.time(), seen, [c["cell"] for c in cells])
+            except Exception as e:
+                print(f"[silence] trial step failed: {e!r}", file=sys.stderr)
         ai_notes = ai_notes or {}
         episode_starts = episode_starts or {}
         for c in cells:
@@ -4173,6 +4185,7 @@ class StationDB:
         min_silent: int = 3,
         min_ratio: float = 0.5,
         history_path: Optional[str] = None,
+        seen: Optional[dict] = None,
     ) -> list[dict[str, Any]]:
         """Group recently-silent stations into Maidenhead squares (4-char).
 
@@ -4182,6 +4195,10 @@ class StationDB:
         normally-active stations fell silent become alert candidates; if all
         silent stations were gated by one igate that is itself silent, the
         cause is reported as an igate failure instead of a regional outage.
+
+        `seen`, when given, is filled with what this walk judged of every
+        operator: cell -> operator -> [on the air, silent, silent and last
+        heard by somebody else's gate]. It changes nothing in the result.
         """
         now = time.time()
 
@@ -4250,6 +4267,16 @@ class StationDB:
                 # since: neither silent nor heard (F-2026-10-07-06).
                 awaiting += 1
                 newest_break = max(newest_break, listen_from)
+            if seen is not None:
+                own = _call_owner(r.callsign)
+                s = seen.setdefault(cell, {}).setdefault(own, [0, 0, 0])
+                if gap > threshold:
+                    s[1] = 1
+                    if r.last_gate and gate_independence(
+                            {r.callsign: r.last_gate}, (r.callsign,))[0]:
+                        s[2] = 1
+                elif now - r.last_seen <= threshold:
+                    s[0] = 1
             if gap > threshold:
                 c["silent"] += 1
                 c["silent_calls"].append(r.callsign)

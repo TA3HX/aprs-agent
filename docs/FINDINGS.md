@@ -10608,3 +10608,26 @@ server looks the same as a mains failure). KM38 is not among them.
 Limits: six days, holidays included; thresholds were chosen on the same data
 they are reported on; no confirmed outage to test against. Not decided, no
 code changed. Unlike the gate withdrawn in F-2026-10-05-03, late stops count.
+
+## F-2026-12-30-02 — the candidate silence rule runs beside the live one, recorded only
+
+Decision 2026-12-30: two weeks on the live server before any change of rule
+(v3.3.58, `silence_trial.py`). It rides the ten-minute snapshot walk and writes
+to `aprs_silence_trial.db`; alerts, map and messages are unchanged. It runs only
+where that file lies beside the station database.
+
+One difference from the replay in F-2026-12-30-01: live, an operator's habit
+can only be read from the past, not from the days after. The module itself
+driven over the same record that way:
+
+| | real | shuffled (two runs) |
+|---|---|---|
+| episodes/day | 3.0 (15 in 5 days) | 0.5 / 1.25 |
+
+More than the 1.5 of the replay, part of it from the first days with little
+history. KM38 does not alert. The state was seeded with the six measured days.
+
+To read on 2027-01-13: `hits` (rule = 1 are the candidate's alerts, live = 1
+where the live rule alerted too; everything from a tail of 1e-2 is kept, so the
+threshold can be moved) and `steps`, against `silence_history`. A restart may
+cost up to 30 minutes of habit, no hits. Check: `check_silence_trial`.

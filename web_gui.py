@@ -39,6 +39,7 @@ from aiohttp import WSCloseCode, web
 import config as cfg_module
 import aprs_connection
 import cell_places
+import silence_trial
 import live_apply
 import extension_server as ext_server_module
 from extensions import ExtensionRegistry
@@ -899,6 +900,15 @@ class AgentManager:
         try:
             n = self._station_db.load_sqlite(self._sta_db_path)
             self._restore_feed_breaks()
+            try:
+                self._station_db.silence_trial = silence_trial.beside(
+                    self._sta_db_path)
+                if self._station_db.silence_trial:
+                    print("[silence] trial rule recorded beside the live one",
+                          file=sys.__stderr__)
+            except Exception as e:
+                print(f"[silence] trial not started: {e!r}",
+                      file=sys.__stderr__)
             if n:
                 print(f"[station-db] Restored {n} stations from "
                       f"{self._sta_db_path}", file=sys.__stderr__)
