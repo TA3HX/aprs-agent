@@ -57,10 +57,10 @@ def registry():
     db = sdb.StationDB()
     now = time.time()
     for i in range(8):
-        r = sdb.StationRecord(f"N{i}CALL")
-        r.lat, r.lon, r.locator = 39.1, 33.1, "KM69NC"
+        r = sdb.StationRecord(f"EXAMPLE{i}")
+        r.lat, r.lon, r.locator = 39.1, 33.1, "KM69"
         r.packet_count, r.ema_interval_s = 50, 600.0
-        r.last_gate = "N0GATE-10"
+        r.last_gate = "N0CALL-10"
         r.last_seen = now - (7200 if i < 6 else 60)
         db._stations[r.callsign] = r
     # its own packets, so the feed counts as live
@@ -75,7 +75,7 @@ plain, watched = strip(db.silence_cells()), strip(db.silence_cells(seen=seen))
 check(plain == watched and plain and plain[0]["alert"],
       "the walk returns the same cells with the trial watching")
 own = seen.get("KM69", {})
-check(own.get("N0CALL") == [0, 1, 1] and own.get("N7CALL") == [1, 0, 0],
+check(own.get("EXAMPLE0") == [0, 1, 1] and own.get("EXAMPLE7") == [1, 0, 0],
       "silent, on the air and the local gate are reported per operator")
 now = time.time()
 for r in db._stations.values():
@@ -119,7 +119,7 @@ def run(days, state, name, gate=1, skip=()):
     for i in range(days * 144):
         if i in skip:
             continue
-        s = {"KM69": {f"N{o}CALL": ([1, 0, 0] if state(o, i)
+        s = {"KM69": {f"EXAMPLE{o}": ([1, 0, 0] if state(o, i)
                                     else [0, 1, gate]) for o in range(8)}}
         if i == days * 144 - 1:
             t._write = writer
@@ -138,7 +138,7 @@ check(row == [(6, 8, 1, 1)], "and it is recorded, beside the live verdict")
 _, hits = run(8, lambda o, i: o >= 6 or i % 144 < 130, "b.db")
 late = [h for h in hits]
 habit = run(8, lambda o, i: o >= 6 or i % 144 < 130, "b2.db")[0]
-s = {"KM69": {f"N{o}CALL": ([1, 0, 0] if o >= 6 else [0, 1, 1])
+s = {"KM69": {f"EXAMPLE{o}": ([1, 0, 0] if o >= 6 else [0, 1, 1])
               for o in range(8)}}
 check(habit.hour[(23 + 2) % 24] > 2 * habit.hour[12],
       "the hour they leave every day is learnt as a busy hour")
