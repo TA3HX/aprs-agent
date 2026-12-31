@@ -249,6 +249,19 @@ body.public .stat-bar .cell.diag{display:none!important}
 body.j-side.al-open #map{margin-left:330px}
 body.j-side.al-open .map-overlays{left:338px}
 body.j-side.al-open .map-hint{left:330px}
+/* Its mirror on the right, narrower: the stations still off the air. */
+.map-panel>.miss-panel{position:absolute;right:0;top:0;bottom:0;width:240px;max-height:none;border-bottom:0;border-left:1px solid var(--border2);background:var(--sidebar);z-index:1002}
+body.j-side.ms-open #map.ms-room{margin-right:240px}
+body.j-side.ms-open .ms-room~.map-overlays,body.j-side.ms-open .ms-room~.map-search{right:248px}
+body.j-side.ms-open .ms-room~.map-hint{right:240px}
+.map-panel>.miss-panel .miss-head{padding:10px 12px 8px;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;line-height:1.4;border-bottom:1px solid var(--border2)}
+.map-panel>.miss-panel .miss-hint{display:block;font-size:11.5px}
+.map-panel>.miss-panel .miss-toggle{display:inline-block;margin:4px 12px 0 0;font-size:11.5px;font-weight:400}
+.map-panel>.miss-panel .miss-row{flex-wrap:wrap;gap:1px 8px;padding:7px 12px;border-bottom-color:var(--border2)}
+.map-panel>.miss-panel .miss-for{display:none}   /* said once, in the heading */
+.map-panel>.miss-panel .miss-call{flex:1;font-size:12.5px}
+.map-panel>.miss-panel .miss-meta{flex-basis:100%;line-height:1.4}
+.map-panel>.miss-panel .miss-cellhdr{padding:8px 12px 3px;font-size:11.5px}
 .j-head{display:flex;align-items:baseline;gap:8px;padding:10px 14px 2px}
 .j-head b{font-size:14px;flex:1}
 .j-dim{color:var(--dim);font-size:11.5px;line-height:1.45}
@@ -1327,7 +1340,7 @@ const S={en:{
   pl_area:"{c} area, {cc}",pl_near:"nearest city {c}, {cc} ({k} km)",al_wait:"Checking for silence alerts…",al_sum:"Stations went quiet in {n} areas",al_sum_one:"Stations went quiet in 1 area",
   miss_sum:"{n} stations still off the air",miss_sum_one:"1 station still off the air",
   miss_title:"Still off the air ({n})",
-  miss_hint:"— no APRS signal since the time shown. Not a confirmed emergency.",
+  miss_hint:"No APRS signal since the time shown. Not a confirmed emergency.",
   miss_since:"no signal for",miss_total:"({t} in all)",miss_all:"show all {t}",miss_recent:"last 7 days only",miss_by_cell:"group by square",miss_by_time:"sort by time",
   leg_prop1:"Opening < 600 km",leg_prop2:"600–1200 km",leg_prop3:"> 1200 km",
   leg_prop_young:"Faint: gate too new to have a normal",leg_show_night:"Shade where it is night",leg_show_suspect:"Show suspect links",leg_show_quakeobj:"Show earthquake objects below M4",leg_prop_suspect:"Grey dotted: suspect - position jump or balloon",
@@ -1505,7 +1518,7 @@ const S={en:{
   pl_area:"{c} çevresi, {cc}",pl_near:"en yakın şehir {c}, {cc} ({k} km)",al_wait:"Sessizlik uyarılarına bakılıyor…",al_sum:"{n} bölgede istasyonlar sustu",al_sum_one:"1 bölgede istasyonlar sustu",
   miss_sum:"{n} istasyon hâlâ yayında değil",miss_sum_one:"1 istasyon hâlâ yayında değil",
   miss_title:"Hâlâ yayında değil ({n})",
-  miss_hint:"— gösterilen saatten beri APRS sinyali yok. Teyit edilmiş bir acil durum değildir.",
+  miss_hint:"Gösterilen saatten beri APRS sinyali yok. Teyit edilmiş bir acil durum değildir.",
   miss_since:"sinyal yok:",miss_total:"(toplam {t})",miss_all:"{t} istasyonun tümünü göster",miss_recent:"yalnızca son 7 gün",miss_by_cell:"kareye göre grupla",miss_by_time:"zamana göre sırala",
   leg_prop1:"Açılma < 600 km",leg_prop2:"600–1200 km",leg_prop3:"> 1200 km",
   leg_prop_young:"Soluk: gate'in henüz bir olağanı yok",leg_show_night:"Gece olan yerleri gölgele",leg_show_suspect:"Şüpheli bağlantıları göster",leg_show_quakeobj:"M4 altındaki deprem object'lerini göster",leg_prop_suspect:"Gri noktalı: şüpheli - konum sıçraması veya balon",
@@ -3231,8 +3244,22 @@ function alSumToggle(){
   if(document.body.classList.contains('j-side')&&activeTab!=='map'){
     switchTab('map');if(document.body.classList.contains('al-open'))return}
   sumToggle('al-open','alert-sum','aprs.al');
+  jOne('ms-open','miss-sum');
 }
-function msSumToggle(){sumToggle('ms-open','miss-sum','aprs.ms')}
+function msSumToggle(){
+  if(document.body.classList.contains('j-side')&&activeTab!=='map'){
+    switchTab('map');if(document.body.classList.contains('ms-open'))return}
+  sumToggle('ms-open','miss-sum','aprs.ms');
+  jOne('al-open','alert-sum');
+}
+// Two columns leave too little map on a narrower screen: there the one just
+// opened closes the other. Not remembered, so a wide window has both again.
+function jOne(cls,sumId){
+  const b=document.body.classList;
+  if(!b.contains('j-side')||!b.contains('al-open')||!b.contains('ms-open')||jWide(1250))return;
+  b.remove(cls);
+  const s=$(sumId);if(s&&s.textContent)s.textContent=s.textContent.slice(0,-1)+'▾';
+}
 // The label carries data-i so applyLang keeps owning it; only the arrow and
 // the state are this function's business.
 function legToggle(){
@@ -3263,6 +3290,7 @@ function restorePanelState(){
       const b=$('leg-btn');if(b)b.setAttribute('aria-expanded','true');
     }
   }catch(e){}
+  jOne('ms-open','miss-sum');
 }
 // Triage list: backend sorts by wall-clock time since the station was last
 // actually heard, longest first — that is the number a responder acts on.
@@ -3279,8 +3307,9 @@ let missAll=false;try{missAll=localStorage.getItem('aprs.missAll')==='1'}catch(e
 let missByCell=false;try{missByCell=localStorage.getItem('aprs.missByCell')==='1'}catch(e){}
 let missRows=[],missLast=[],missPlaces={};
 function renderMissing(list,places){
-  const p=$('miss-panel'),s=$('miss-sum');
+  const p=$('miss-panel'),s=$('miss-sum'),top=p?p.scrollTop:0;
   if(!p)return;
+  $('map').classList.toggle('ms-room',!!(list&&list.length));   // no empty column
   missLast=list||[];
   if(places)missPlaces=places;
   if(!list||!list.length){
@@ -3319,15 +3348,16 @@ function renderMissing(list,places){
     }
     h+='<div class="miss-row">'
       +'<span class="miss-call" data-miss="'+i+'" title="'+escA(t('al_go'))+'">'+esc(m.call)+'</span>'
-      +'<span class="miss-dur">'+t('miss_since')+' '
+      +'<span class="miss-dur"><span class="miss-for">'+t('miss_since')+' </span>'
         +fmtAgoLong(Math.max(0,Math.floor(now-m.last_seen)))+'</span>'
       +'<span class="miss-meta">'+(m.cell?'<span class="miss-cell" data-loc="'+escA(m.cell)+'">'+cellHtml(m.cell,missPlaces[m.cell])+'</span>':'')
         +(m.type?' · '+esc(m.type):'')
-        +' · '+fmtClock(m.last_seen)+' ('+t('tz_local')+')</span>'
+        +' · '+fmtClock(m.last_seen)+'<span class="miss-for"> ('+t('tz_local')+')</span></span>'
       +'</div>';
   });
   p.innerHTML=h;
   p.hidden=false;
+  p.scrollTop=top;
 }
 // A callsign goes to the station, a cell code to its square - the same moves
 // the map search makes, from whichever tab the list was read on.
@@ -3353,14 +3383,16 @@ document.addEventListener('click',e=>{
 });
 const jClock=ts=>fmtClock(ts).replace(/(\d\d:\d\d):\d\d/,'$1');
 let jData=null,jAt=0,jCells=[],jMeta=null;
-function jWide(){return window.matchMedia('(min-width:'+(document.body.classList.contains('public')?1000:1300)+'px)').matches}
-// One panel, two homes: a column of the map where there is room, a list above
-// it where there is not.
+// The admin page gives 300 px to its sidebar
+function jWide(px){return window.matchMedia('(min-width:'+((px||1000)+(document.body.classList.contains('public')?0:300))+'px)').matches}
+// Two panels, two homes: columns of the map where there is room (the journal
+// left, the stations off the air right), lists above it where there is not.
 function jPlace(){
-  const p=$('alert-panel'),side=jWide();
+  const p=$('alert-panel'),m=$('miss-panel'),side=jWide();
   document.body.classList.toggle('j-side',side);
-  if(side){if(p.parentElement.id!=='map-view')$('map-view').appendChild(p)}
-  else if(p.parentElement.id==='map-view')$('miss-panel').before(p);
+  if(side){if(p.parentElement.id!=='map-view')$('map-view').append(p,m)}
+  else if(p.parentElement.id==='map-view')$('log').before(p,m);
+  jOne('ms-open','miss-sum');
 }
 window.addEventListener('resize',jPlace);
 async function jFetch(){

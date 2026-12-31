@@ -19,6 +19,9 @@ What must hold in static/index.html:
   5. the shading follows the timeline and has a remembered switch
   6. the map's source line is lifted by the timeline bar's measured height; a
      fixed 56 px left the bar covering half of it (2026-12-29)
+  7. where there is room the region journal and the stations off the air are
+     columns left and right of the map, which gives way to each; a screen too
+     narrow for both shows one (2026-12-31)
 
 3 and 4 run the page's own functions in node; without node they are skipped
 and said so.
@@ -118,6 +121,16 @@ def main() -> int:
     if not re.search(r"--tl-room',\s*tlBar\.offsetHeight", page) \
             or "new ResizeObserver(tlRoom).observe(tlBar)" not in page:
         p.append("6: nothing measures the timeline bar when it changes")
+    place, one = body_of(page, "jPlace"), body_of(page, "jOne")
+    if "append(p,m)" not in place or ".before(p,m)" not in place:
+        p.append("7: the two lists do not move between column and row together")
+    for css in (r"\.map-panel>\.miss-panel\{[^}]*right:0[^}]*width:240px",
+                r"ms-open #map\.ms-room\{margin-right:240px\}",
+                r"al-open #map\{margin-left:330px\}"):
+        if not re.search(css, page):
+            p.append("7: a column covers the map: " + css)
+    if "jWide(1250)" not in one or page.count("  jOne('") < 4:
+        p.append("7: two columns can squeeze the map on a narrow screen")
     for x in p:
         print("  FAIL  " + x)
     if not p:
