@@ -2176,7 +2176,8 @@ class AgentManager:
         return out
 
     def _record_delivery(self, parts: int, acked: int) -> None:
-        """One answer settled: count it on today's line and keep 60 days."""
+        """One answer settled: count it on today's line. Every day is kept:
+        a line is some 30 bytes, and the total since the first is public."""
         if parts <= 0:
             return
         day = time.strftime("%Y-%m-%d", time.gmtime())
@@ -2185,8 +2186,6 @@ class AgentManager:
         row[1] += int(acked >= parts)
         row[2] += parts
         row[3] += acked
-        for k in sorted(self._delivery)[:-60]:
-            del self._delivery[k]
         try:
             station_db_module.save_meta(self._sta_db_path, "gateway_delivery",
                                         json.dumps(self._delivery))
@@ -2243,11 +2242,15 @@ class AgentManager:
                 "since": min((k for k in self._bridge_events if k > cutoff), default="")}
 
     def _delivery_summary(self, days: int = 30) -> dict:
-        """Totals over the last `days` UTC days."""
+        """Totals over the last `days` UTC days, and since the first (`ever`)."""
         cutoff = time.strftime("%Y-%m-%d", time.gmtime(time.time() - days * 86400))
         rows = [v for k, v in self._delivery.items() if k > cutoff]
         tot = [sum(r[i] for r in rows) for i in range(4)]
-        return {"days": days, "answers": tot[0], "acked": tot[1],
+        ever = [sum(r[i] for r in self._delivery.values()) for i in range(4)]
+        return {"ever": {"answers": ever[0], "acked": ever[1],
+                         "parts": ever[2], "parts_acked": ever[3],
+                         "since": min(self._delivery, default="")},
+                "days": days, "answers": tot[0], "acked": tot[1],
                 "parts": tot[2], "parts_acked": tot[3],
                 "since": min((k for k in self._delivery if k > cutoff), default="")}
 
@@ -4659,7 +4662,7 @@ async def counters(request: web.Request) -> web.Response:
         "calls_this_run": s["unique_calls"],
         "uptime":        s["uptime"],
         "uptime_total":  s["uptime_total"],
-        # DMWGPT answers over 30 days, and how many the recipient's station
+        # DMWGPT answers over 30 days and ever, and how many the recipient's station
         # acknowledged in full (every part acked).
         "gateway_delivery": mgr._delivery_summary(30),
         # The bridges' person-to-person events over 30 days: what was

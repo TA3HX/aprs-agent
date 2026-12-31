@@ -10712,3 +10712,9 @@ started once from what can be shown: 441 up to 2026-12-31. The spans to
 weeks between, only the numbered parts of settled answers are on record, about
 a third of what goes out on the days where both are known. So the page shows
 "441+" and says why. Check: `check_gateway_stats`, seen failing on v3.4.2.
+
+> **Extended in v3.4.4, the same day.** The public ack rate had the same
+> fault: 30 days only (20 of 29, 69%), with days past the last 60 on record
+> dropped. The tally began 2026-09-29 and none had been dropped yet: 90 of
+> 112, 80%. `/api/counters` now carries both and no day is dropped. Check:
+> `check_delivery`, seen failing on v3.4.3.

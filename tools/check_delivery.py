@@ -117,6 +117,15 @@ async def main() -> int:
         p.append(f"summary {summ}")
     if sum(v[0] for v in stored.values()) != 3:
         p.append(f"meta not persisted: {stored}")
+    # the total since the first day, and no day dropped from it: until v3.4.4
+    # only the last 60 days with an answer were kept
+    for i in range(41, 141):
+        mgr._delivery[time.strftime("%Y-%m-%d", time.gmtime(time.time() - i * 86400))] = [1, 1, 1, 1]
+    web_gui.AgentManager._record_delivery(mgr, 1, 0)
+    ever = web_gui.AgentManager._delivery_summary(mgr, 30).get("ever", {})
+    first = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 140 * 86400))
+    if (ever.get("answers"), ever.get("acked"), ever.get("since")) != (154, 112, first):
+        p.append(f"total since the first day: {ever}")
     if "gateway_delivery" not in Path(web_gui.__file__).read_text(encoding="utf-8").split(
             "async def counters", 1)[1].split("@routes", 1)[0]:
         p.append("/api/counters does not carry gateway_delivery")
