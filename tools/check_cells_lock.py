@@ -153,8 +153,6 @@ else:
 class _Probe(web_gui.AgentManager):
     def __init__(self):
         self._err_count = 0
-        self._ai_rx = 0
-        self._ai_tx = 0
 
 
 p = _Probe()

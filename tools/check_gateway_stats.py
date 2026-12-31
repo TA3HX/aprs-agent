@@ -35,6 +35,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import station_db as sdb  # noqa: E402
 
 NOW = int(time.time())
+# with the repeat question and the automatic station; one answer
+EXPECT_RX, EXPECT_TX = 7, 1
 DAY0 = int(time.mktime(time.strptime(time.strftime("%Y-%m-%d"), "%Y-%m-%d")))
 
 
@@ -90,6 +92,27 @@ def run() -> int:
         problems.append("a second question was not counted: %r"
                         % st2.get("questions"))
 
+    # what was received and sent is counted ever, in the store: until v3.4.3
+    # both were log lines of the current run and read 0 after each restart
+    if (st2.get("received"), st2.get("sent")) != (EXPECT_RX, EXPECT_TX):
+        problems.append("received/sent %r/%r, expected %d/%d" % (
+            st2.get("received"), st2.get("sent"), EXPECT_RX, EXPECT_TX))
+    seed = Path(path).with_name("seed.json")
+    seed.write_text('{"sent": 441, "min": true}', encoding="utf-8")
+    sdb.seed_gateway_sent(path, seed)
+    if sdb.gateway_stats(path).get("sent") != EXPECT_TX:
+        problems.append("a seed replaced a count that already ran")
+    fresh = str(Path(path).with_name("fresh.db"))
+    sdb.seed_gateway_sent(fresh, seed)
+    sdb.record_gateway_users(fresh, [msg(DAY0 + 1, "tx", "DMWGPT", "KC1QAA-5")])
+    s4 = sdb.gateway_stats(fresh)
+    if (s4.get("sent"), s4.get("sent_min")) != (442, True):
+        problems.append("seed + one sent = %r, min %r" % (
+            s4.get("sent"), s4.get("sent_min")))
+    gui = (Path(sdb.__file__).with_name("web_gui.py")).read_text(encoding="utf-8")
+    if "_ai_rx" in gui or 'self._gw_stats.get("received"' not in gui:
+        problems.append("the counters still start at zero with the process")
+
     # the all-time tally survives the message table being emptied
     con = sdb._connect(path)
     try:
@@ -109,7 +132,7 @@ def run() -> int:
              st3.get("bots")))
     for p in problems:
         print("FAIL: " + p)
-    print("checked 4 cases - %d failed" % len(problems))
+    print("checked 7 cases - %d failed" % len(problems))
     return 1 if problems else 0
 
 

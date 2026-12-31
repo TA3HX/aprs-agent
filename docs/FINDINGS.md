@@ -10698,3 +10698,17 @@ days whatever is kept. Check: `check_retention`, seen failing on v3.4.1.
 from visitors as an operator's figure; the messages have been public since
 v3.3.43. The two counters now are too, named for what they count. The error
 counter tallies log lines and stays with the operator.
+
+## F-2026-12-31-03 — the DMWGPT counters forgot everything at each restart
+
+v3.4.2 opened the received and sent counters to visitors as they were: log
+lines of the current run, 0 after every deploy, beside a Lifetime figure that
+is not. The questions had been counted per station since 2026-09-19 all along.
+
+**Changed in v3.4.3.** Received is the stored total. Sent had no lifetime
+count; it is now one number in `meta`, added with the messages themselves and
+started once from what can be shown: 441 up to 2026-12-31. The spans to
+2026-09-27 and from 2026-12-02 are complete (backups, journal); for the nine
+weeks between, only the numbered parts of settled answers are on record, about
+a third of what goes out on the days where both are known. So the page shows
+"441+" and says why. Check: `check_gateway_stats`, seen failing on v3.4.2.

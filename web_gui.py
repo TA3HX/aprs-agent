@@ -887,8 +887,6 @@ class AgentManager:
         self._pkt_count = 0
         self._unique_count = 0          # distinct call+SSID pairs ever heard
         self._unique_calls = 0          # distinct base callsigns (SSID stripped)
-        self._ai_rx = 0                 # AI-gateway messages received (RX)
-        self._ai_tx = 0                 # AI-gateway messages sent (TX)
         self._err_count = 0             # error/failure log lines
         self._stations: "OrderedDict[str, list]" = OrderedDict()  # call -> [last_ts, count]
         self._seen_calls: "set[str]" = set()       # full call+SSID
@@ -945,6 +943,12 @@ class AgentManager:
         # Gateway usage counts. Read here at startup and refreshed once a
         # minute off the event loop; a second initialiser further down used to
         # wipe this one, which put the first-minute blank straight back.
+        try:
+            station_db_module.seed_gateway_sent(
+                self._sta_db_path,
+                Path(self.config_path).with_name("gateway_sent_seed.json"))
+        except Exception as e:
+            print(f"[gateway] sent count not seeded: {e}", file=sys.__stderr__)
         try:
             self._gw_stats = station_db_module.gateway_stats(self._sta_db_path)
         except Exception:
@@ -1209,8 +1213,6 @@ class AgentManager:
         self._pkt_count = 0
         self._unique_count = 0
         self._unique_calls = 0
-        self._ai_rx = 0
-        self._ai_tx = 0
         self._err_count = 0
         self._stations.clear()
         self._seen_calls.clear()
@@ -3171,14 +3173,12 @@ class AgentManager:
                 self._stations[call] = [now, 1]
 
     def _count_log_lines(self, text: str) -> None:
-        """Tally AI RX/TX and error log lines for the persistent stat counters."""
+        """Tally error log lines for the operator's counter."""
         for line in text.split("\n"):
             if not line:
                 continue
-            if "[ai-gateway] RX" in line:
-                self._ai_rx += 1
-            elif "[ai-gateway] TX" in line:
-                self._ai_tx += 1
+            if "[ai-gateway] RX" in line or "[ai-gateway] TX" in line:
+                continue            # a message's own words, not an error
             elif _AIRESP_MARK in line:
                 continue
             elif line.startswith(_PKT_MARK):
@@ -3211,8 +3211,12 @@ class AgentManager:
             # the bar showed as "Registry" before stations unheard for 30
             # days started leaving it (F-2026-12-03-04).
             "stations_ever": self._station_db.count_ever(),
-            "received": self._ai_rx,
-            "sent": self._ai_tx,
+            # Ever, not this run: a restart is no reason to forget them
+            # (F-2026-12-31-03). Refreshed once a minute with the store.
+            "received": self._gw_stats.get("received", 0),
+            "sent": self._gw_stats.get("sent", 0),
+            "sent_min": self._gw_stats.get("sent_min", False),
+            "gw_since": self._gw_stats.get("since", 0),
             "errors": self._err_count,
             "stations": [
                 {"c": call, "t": int(now - ts), "n": count}

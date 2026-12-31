@@ -830,9 +830,14 @@ def record_gateway_users(path: str, rows: "list[dict[str, Any]]") -> int:
 
     Automatic stations are tallied too, in their own column: they are traffic
     but they are not users, and the difference is the interesting part.
+
+    What the gateway sent is one running number in `meta`, added in the same
+    transaction (F-2026-12-31-03).
     """
     from packet_parser import looks_like_callsign
     seen: "dict[str, list]" = {}
+    sent = sum(1 for r in rows
+               if r.get("channel") == "AI" and r.get("dir") == "tx")
     for r in rows:
         if (r.get("channel") or "") != "AI" or r.get("dir") != "rx":
             continue
@@ -843,10 +848,17 @@ def record_gateway_users(path: str, rows: "list[dict[str, Any]]") -> int:
         e = seen.setdefault(call, [ts, ts, 0])
         e[0], e[1] = min(e[0], ts), max(e[1], ts)
         e[2] += 1
-    if not seen:
+    if not seen and not sent:
         return 0
     con = _connect(path)
     try:
+        if sent:
+            con.execute("CREATE TABLE IF NOT EXISTS meta ("
+                        "key TEXT PRIMARY KEY, value TEXT)")
+            con.execute(
+                "INSERT INTO meta VALUES ('gateway_sent_total', ?) "
+                "ON CONFLICT(key) DO UPDATE SET "
+                "value=CAST(value AS INTEGER)+?", (str(sent), sent))
         con.execute(
             "CREATE TABLE IF NOT EXISTS gateway_users ("
             "callsign TEXT PRIMARY KEY, is_bot INTEGER, "
@@ -867,6 +879,31 @@ def record_gateway_users(path: str, rows: "list[dict[str, Any]]") -> int:
         con.close()
 
 
+def seed_gateway_sent(path: str, seed: "Optional[Path]" = None) -> None:
+    """Start the sent count once, on the first run that keeps one: from the
+    seed file (`{"sent": n, "min": true}`, `min` when part of the record was
+    not kept) or from the messages still stored."""
+    if load_meta(path, "gateway_sent_total", ""):
+        return
+    n, low = 0, False
+    if seed is not None and seed.exists():
+        d = json.loads(seed.read_text(encoding="utf-8"))
+        n, low = int(d["sent"]), bool(d.get("min"))
+    elif Path(path).exists():
+        con = _connect(path, readonly=True)
+        try:
+            n = int(con.execute(
+                "SELECT COUNT(*) FROM message_history "
+                "WHERE channel='AI' AND dir='tx'").fetchone()[0])
+        except sqlite3.Error:
+            return                          # no table yet, nothing sent
+        finally:
+            con.close()
+    if n:
+        save_meta(path, "gateway_sent_total", str(n))
+        save_meta(path, "gateway_sent_min", "1" if low else "")
+
+
 def gateway_stats(path: str) -> "dict[str, Any]":
     """Who has used the gateway: today, ever, and how much.
 
@@ -874,7 +911,8 @@ def gateway_stats(path: str) -> "dict[str, Any]":
     operator can look at them; a public page saying who asked what is a
     different object from a count of how many did.
     """
-    out = {"today": 0, "total": 0, "questions": 0, "bots": 0, "since": 0}
+    out = {"today": 0, "total": 0, "questions": 0, "bots": 0, "since": 0,
+           "received": 0, "sent": 0, "sent_min": False}
     if not Path(path).exists():
         return out
     con = _connect(path, readonly=True)
@@ -891,6 +929,13 @@ def gateway_stats(path: str) -> "dict[str, Any]":
             (day0,)).fetchone()[0])
         out["bots"] = int(con.execute(
             "SELECT COUNT(*) FROM gateway_users WHERE is_bot=1").fetchone()[0])
+        # Every message, automatic stations' too: what the counter says
+        out["received"] = int(con.execute(
+            "SELECT COALESCE(SUM(questions),0) FROM gateway_users").fetchone()[0])
+        m = dict(con.execute("SELECT key, value FROM meta WHERE key IN "
+                             "('gateway_sent_total', 'gateway_sent_min')"))
+        out["sent"] = int(m.get("gateway_sent_total") or 0)
+        out["sent_min"] = bool(m.get("gateway_sent_min"))
     except sqlite3.Error:
         pass
     finally:

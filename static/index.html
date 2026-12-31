@@ -1099,8 +1099,8 @@ body.public .sb-toggle{display:none!important}
     <span class="hl" data-i="heard_label">Last Heard</span>
   </div>
   <div class="stat-bar">
-    <div class="cell gw" data-i-title="st_gw_t"><div class="v" id="xRX">0</div><div class="l" data-i="st_rx">Received</div></div>
-    <div class="cell gw" data-i-title="st_gw_t"><div class="v" id="xTX">0</div><div class="l" data-i="st_tx">Sent</div></div>
+    <div class="cell gw"><div class="v" id="xRX">0</div><div class="l" data-i="st_rx">Received</div></div>
+    <div class="cell gw"><div class="v" id="xTX">0</div><div class="l" data-i="st_tx">Sent</div></div>
     <div class="cell diag"><div class="v" id="xER">0</div><div class="l" data-i="st_err">Errors</div></div>
     <div class="cell pk"><div class="v" id="xPK">0</div><div class="l" data-i="st_pk">Packets</div></div>
     <div class="cell hr"><div class="v" id="xST">0</div><div class="l"><span class="dk-l" data-i="st_heard">Heard</span><span class="mo-l" data-i="st_heard_reg">Heard / Registry</span></div></div>
@@ -1224,7 +1224,7 @@ const S={en:{
   imap_links:"Person to person (licensed amateurs)",imap_links_hint:"This server's own mail server takes mail for CALL@domain into the Maildir below. Only a DMARC pass from an address linked to a callsign goes on air, under that callsign. The IMAP account above is not used.",imap_maildir:"Maildir",imap_domain:"Mail domain",imap_authserv:"Authserv-id",imap_authserv_hint:"The name your mail server writes in Authentication-Results",
   ext_enabled:"Extension Server",ext_sub:"Bidirectional TCP stream for external programs",ext_host:"Listen host",ext_port:"Listen port",
   cfg_path:"Path",status_stopped:"● Stopped",status_running:"● Running",btn_reload:"🔄 Reload",btn_save:"💾 Save",btn_start:"▶ Start",btn_stop:"■ Stop",
-  heard_label:"Last Heard",st_rx:"DMWGPT received",st_tx:"DMWGPT sent",st_gw_t:"APRS messages DMWGPT received and sent since the last restart",st_err:"Errors",st_pk:"Packets",st_heard:"Heard",st_registry:"Registry",st_heard_reg:"Heard / Registry",st_stations:"Stations",st_calls:"Callsigns",st_uptime:"Uptime",st_lifetime:"Lifetime",btn_about:"About",btn_stats:"Stats",
+  heard_label:"Last Heard",st_rx:"DMWGPT received",st_tx:"DMWGPT sent",st_gw_t:"APRS messages DMWGPT received and sent since {d}",st_gw_min:"+ : at least this many, part of the earlier record was not kept",st_err:"Errors",st_pk:"Packets",st_heard:"Heard",st_registry:"Registry",st_heard_reg:"Heard / Registry",st_stations:"Stations",st_calls:"Callsigns",st_uptime:"Uptime",st_lifetime:"Lifetime",btn_about:"About",btn_stats:"Stats",
   about_title:"About APRS-Agent",about_desc:"A multi-extension APRS-IS agent for amateur radio operators.",about_devs:"Developers",about_source:"Source:",about_infra:"Infrastructure",about_infra_detail:"Contabo VPS, EU · Ubuntu 22.04 LTS",about_ai_calls:"AI analysis calls (lifetime):",about_gw:"Gateway:",about_gw_v:"{t} {o} today, {a} ever, {q} {qq} answered",about_gw_one:"operator",about_gw_many:"operators",about_gw_q1:"question",about_gw_qn:"questions",about_gw_link:"see the messages",about_license:"MIT License",about_close:"Close",about_data:"Data",about_privacy:"Privacy notice",about_data_txt:"This page shows packets already broadcast publicly on APRS-IS. Station records (callsign, last position, last heard, comment) are kept until 30 days after the station was last heard; the map, silence detection and propagation analysis depend on knowing when and where a station was heard. After that only the callsign is kept, for the count of stations ever tracked. APRS messages, conversations with the gateway, and silence, propagation and hazard history are kept 30 days. Questions to the gateway are passed to an AI provider to be answered. A station that sends NOLOOKUP to the gateway is left out of other people’s lookups and of the public Messages tab. That tab shows APRS and gateway messages with e-mail addresses and phone numbers masked; e-mail and Telegram bridge traffic is not shown. To ask about your data or have a record removed, write to:",
   save_ok:"Config saved.",save_err:"Save failed.",reload_ok:"Config reloaded.",no_callsign:"Enter your callsign first.",
   save_restart_hint:"⚠ The running agent won't see this change until you Stop and Start it again.",
@@ -1400,7 +1400,7 @@ const S={en:{
   imap_links:"Kişiden kişiye (lisanslı amatörler)",imap_links_hint:"Bu sunucunun kendi posta sunucusu ÇAĞRI@alan adresine gelen postayı aşağıdaki Maildir'e koyar. Yalnızca bir çağrı işaretine bağlı adresten gelen ve DMARC'tan geçen posta, o çağrı işaretiyle yayına çıkar. Yukarıdaki IMAP hesabı kullanılmaz.",imap_maildir:"Maildir",imap_domain:"Posta alan adı",imap_authserv:"Authserv-id",imap_authserv_hint:"Posta sunucunuzun Authentication-Results'a yazdığı ad",
   ext_enabled:"Extension Sunucusu",ext_sub:"Harici programlar için çift yönlü TCP akışı",ext_host:"Dinleme adresi",ext_port:"Dinleme portu",
   cfg_path:"Dosya yolu",status_stopped:"● Durduruldu",status_running:"● Çalışıyor",btn_reload:"🔄 Yenile",btn_save:"💾 Kaydet",btn_start:"▶ Başlat",btn_stop:"■ Durdur",
-  heard_label:"Son Duyulan",st_rx:"DMWGPT gelen",st_tx:"DMWGPT giden",st_gw_t:"DMWGPT'nin son yeniden başlatmadan beri aldığı ve gönderdiği APRS mesajları",st_err:"Hata",st_pk:"Paket",st_heard:"Duyulan",st_registry:"Kayıtlı",st_heard_reg:"Duyulan / Kayıtlı",st_stations:"İstasyon",st_calls:"Çağrı İşareti",st_uptime:"Süre",st_lifetime:"Toplam Süre",btn_about:"Hakkında",btn_stats:"İstatistik",
+  heard_label:"Son Duyulan",st_rx:"DMWGPT gelen",st_tx:"DMWGPT giden",st_gw_t:"{d} tarihinden beri DMWGPT'nin aldığı ve gönderdiği APRS mesajları",st_gw_min:"+ : en az bu kadar, eski kaydın bir bölümü saklanmamış",st_err:"Hata",st_pk:"Paket",st_heard:"Duyulan",st_registry:"Kayıtlı",st_heard_reg:"Duyulan / Kayıtlı",st_stations:"İstasyon",st_calls:"Çağrı İşareti",st_uptime:"Süre",st_lifetime:"Toplam Süre",btn_about:"Hakkında",btn_stats:"İstatistik",
   about_title:"APRS-Agent Hakkında",about_desc:"Amatör radyo operatörleri için çok eklentili bir APRS-IS ajanı.",about_devs:"Geliştiriciler",about_source:"Kaynak:",about_infra:"Altyapı",about_infra_detail:"Contabo VPS, AB · Ubuntu 22.04 LTS",about_ai_calls:"AI analiz çağrısı (toplam):",about_gw:"Geçit:",about_gw_v:"bugün {t} operatör, toplam {a}, {q} soru yanıtlandı",about_gw_one:"operatör",about_gw_many:"operatör",about_gw_q1:"soru",about_gw_qn:"soru",about_gw_link:"mesajlara bak",about_license:"MIT Lisansı",about_close:"Kapat",about_data:"Veri",about_privacy:"Gizlilik bildirimi",about_data_txt:"Bu sayfa, APRS-IS’te zaten herkese açık yayınlanmış paketleri gösterir. İstasyon kayıtları (çağrı işareti, son konum, son duyulma, yorum) istasyon son duyulduktan 30 gün sonrasına kadar tutulur; harita, sessizlik tespiti ve propagasyon analizi bir istasyonun ne zaman ve nerede duyulduğunu bilmeye dayanır. Sonrasında yalnız çağrı işareti, izlenmiş istasyon sayısı için tutulur. APRS mesajları, geçitle yapılan yazışmalar ve sessizlik, propagasyon ve tehlike geçmişi 30 gün tutulur. Geçide sorulan sorular cevaplanmak için bir yapay zekâ sağlayıcısına iletilir. Geçide NOLOOKUP gönderen istasyon başkalarının sorgularında ve herkese açık Mesajlar sekmesinde gösterilmez. Bu sekme APRS ve geçit mesajlarını e-posta adresleri ve telefon numaraları maskelenmiş olarak gösterir; e-posta ve Telegram köprü trafiği gösterilmez. Verilerinizle ilgili soru veya kayıt silme talebi için:",
   save_ok:"Ayarlar kaydedildi.",save_err:"Kaydetme başarısız.",reload_ok:"Ayarlar yeniden yüklendi.",no_callsign:"Çağrı işaretinizi girin.",
   save_restart_hint:"⚠ Çalışan ajan bu değişikliği görmeyecek — Durdur'a basıp tekrar Başlat'a basmanız gerekir.",
@@ -1561,7 +1561,6 @@ function applyLang(){
   // <select data-i-opt="prefix"> — each <option> translated as prefix_<value>
   // (empty value → prefix_all). Was declared but never wired up: the
   // Stations tab's Type/Status filters stayed in English under TR.
-  document.querySelectorAll('[data-i-title]').forEach(el=>{el.title=t(el.getAttribute('data-i-title'))});
   document.querySelectorAll('[data-i-opt]').forEach(sel=>{
     const prefix=sel.getAttribute('data-i-opt');
     for(const opt of sel.options){
@@ -1785,7 +1784,7 @@ function onStats(d){setStatus(d.running);$('xPK').textContent=d.packets;// On a 
   // and the separator's two spaces were 14px out of a 94px cell that had
   // 4 to spare at 375px.
   $('xST').textContent=_mob?(d.unique+'/'+_reg):d.unique;
-  $('xRG').textContent=_reg;$('xCS').textContent=d.unique_calls||0;$('xRX').textContent=d.received||0;$('xTX').textContent=d.sent||0;$('xER').textContent=d.errors||0;$('xUP').textContent=d.running?fmtUp(d.uptime):'—';$('xLF').textContent=fmtLife(d.uptime_total);lastStations=d.stations||[];renderHeard()}
+  $('xRG').textContent=_reg;$('xCS').textContent=d.unique_calls||0;gwBar(d);$('xER').textContent=d.errors||0;$('xUP').textContent=d.running?fmtUp(d.uptime):'—';$('xLF').textContent=fmtLife(d.uptime_total);lastStations=d.stations||[];renderHeard()}
 function renderHeard(){
   const bar=$('heard');bar.querySelectorAll('.hc').forEach(el=>el.remove());
   const chips=lastStations.slice();
@@ -2384,6 +2383,12 @@ function drawViewport(){
 let msgData=[],msgLoaded=false,keptTimer=0;
 const MSG_MAX=400,MSG_RENDER_MAX=1500;
 function msgSrc(){const e=$('msg-fsrc');return e?e.value:'live'}
+// DMWGPT's messages, ever: the store counts them, not this run
+function gwBar(d){
+  $('xRX').textContent=d.received||0;$('xTX').textContent=(d.sent||0)+(d.sent_min?'+':'');
+  const tip=d.gw_since?t('st_gw_t').replace('{d}',new Date(d.gw_since*1000).toLocaleDateString(lang==='tr'?'tr-TR':'en-GB',{day:'numeric',month:'long',year:'numeric'}))+(d.sent_min?'\n'+t('st_gw_min'):''):'';
+  document.querySelectorAll('.stat-bar .cell.gw').forEach(e=>{e.title=tip});
+}
 // One row per message as the server stores it (a net's fan-out is one row
 // with `fanout`); the key is what the server deduplicates on
 function msgKey(m){return m.ts+'|'+m.from+'|'+m.to+'|'+m.text+'|'+(m.msg_id||'')}
