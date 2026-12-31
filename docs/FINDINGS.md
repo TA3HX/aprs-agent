@@ -10657,6 +10657,12 @@ scan ran, so "nothing was silent" differs from "nobody looked". `/api/silence`
 carries `read_at`. Which squares alert is unchanged. Check:
 `check_silence_reading`, seen failing on v3.3.58.
 
+**v3.4.0 broke the admin map's alerts; v3.4.1 corrects it.** The new helper
+had been put between `@routes.get("/api/silence")` and its handler, so the
+admin address ran the helper and answered 500. The public one is bound by name
+and was not affected, and the release was first looked at only there. The check
+now reads every admin route.
+
 **A square leaving the list is not a recovery.** The first journal showed one
 that had ended with none of its 13 named stations heard since: others in the
 square came back, or the silent ones passed 24 h and left the count.

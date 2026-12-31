@@ -4957,7 +4957,6 @@ async def get_clusters(request: web.Request) -> web.Response:
         headers={"ETag": etag})
 
 
-@routes.get("/api/silence")
 def _alert_facts(db, c: dict) -> str:
     """Adds `onset` to an alerting cell unless it is there, and names the
     evidence (silence_reading). The map, the messages, the feed and the
@@ -4968,6 +4967,7 @@ def _alert_facts(db, c: dict) -> str:
     return c["reading"]
 
 
+@routes.get("/api/silence")
 async def get_silence(request: web.Request) -> web.Response:
     """Maidenhead cells with recently-silent station clusters (map overlay)."""
     mgr: AgentManager = request.app["manager"]

@@ -24,6 +24,7 @@ Exit code 1 on failure.
 """
 from __future__ import annotations
 
+import inspect
 import json
 import re
 import sqlite3
@@ -177,6 +178,14 @@ src = (ROOT / "web_gui.py").read_text(encoding="utf-8")
 check("6. /api/silence says when it was read", '"read_at"' in src)
 check("6. the journal is on the public side too",
       src.count("get_silence_journal") >= 2)
+
+# v3.4.0 put a helper between a route's decorator and its handler: the admin
+# address answered 500 and the public one, bound by name, did not.
+bad = [(r.path, r.handler.__name__) for r in web_gui.routes
+       if isinstance(r, web_gui.web.RouteDef)
+       and not (inspect.iscoroutinefunction(r.handler)
+                and len(inspect.signature(r.handler).parameters) == 1)]
+check("7. every admin route is bound to a request handler", not bad, bad)
 
 print(f"\n{len(fails)} failure(s)" if fails else "\nall clear")
 sys.exit(1 if fails else 0)
