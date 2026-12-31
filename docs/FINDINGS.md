@@ -10631,3 +10631,41 @@ To read on 2027-01-13: `hits` (rule = 1 are the candidate's alerts, live = 1
 where the live rule alerted too; everything from a tail of 1e-2 is kept, so the
 threshold can be moved) and `steps`, against `silence_history`. A restart may
 cost up to 30 minutes of habit, no hits. Check: `check_silence_trial`.
+
+## F-2026-12-31-01 — an alert claimed an outage it had not measured
+
+Every alert not blamed on an igate was drawn red and worded "possible outage",
+on the map, in the operator's messages, in STATUS replies and on the landing
+page. What the cell already knew was not said. Read twice, eight minutes apart,
+on 2026-12-31 from 01:00 CET, five squares alerting each time, four the same:
+
+- In all five of the second reading at least half of the silent stations had reached the network over
+  their own internet link or a backbone server. The largest: 25 stations
+  silent, 18 last heard through a backbone server and 3 through their own gate,
+  last packets spread over 21 h.
+- In four of the five of the first, leaving out operators who had another device on the air
+  in the same square would have ended the alert. One moment, five squares; the
+  rule is not changed on that.
+
+**Changed in v3.4.0.** `silence_reading.reading()` names the evidence in one of
+six words, each with one sentence: several receivers, one after another, too
+few receivers, internet-linked, one receiver, one receiver that also went
+quiet. Only the first is red. The map has a region journal beside it: the
+alerts, an hourly strip of the last 24 h, the squares below the threshold again
+and how many of their stations were heard since. `silence_runs` records that a
+scan ran, so "nothing was silent" differs from "nobody looked". `/api/silence`
+carries `read_at`. Which squares alert is unchanged. Check:
+`check_silence_reading`, seen failing on v3.3.58.
+
+**A square leaving the list is not a recovery.** The first journal showed one
+that had ended with none of its 13 named stations heard since: others in the
+square came back, or the silent ones passed 24 h and left the count.
+
+**Tried from the same review and not confirmed:** packets lost between the
+socket and the registry. In 10.6 h the packet file held 3,420,242 lines the
+counter can count (58,103 more have a source name outside its pattern), the
+counter stood at 3,421,732; one second in that time brought more than 900
+lines. The loss needs a stalled loop (F-2026-12-11-03) and did not occur.
+
+The twenty-name limit is real: 1,577 of 26,919 stored rows (5.9 %), in 23
+squares, held more than twenty silent stations.

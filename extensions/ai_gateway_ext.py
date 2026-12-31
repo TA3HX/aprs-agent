@@ -398,6 +398,18 @@ def _latlon_to_grid4(lat: float, lon: float) -> str:
     return a + str(int((lon % 20) // 2)) + str(int(lat % 10))
 
 
+# silence_reading's kinds, short enough to be keyed over the air
+_STATUS_WHY = {
+    "en": {"net": "Most were internet-linked, not heard locally",
+           "spread": "They stopped one by one, not together",
+           "few": "Too few receivers to tell why",
+           "many": "Several receivers lost them. Cause unknown"},
+    "tr": {"net": "Cogu internetten bagliydi, yerel alici duymuyordu",
+           "spread": "Birlikte degil, art arda sustular",
+           "few": "Nedenini soyleyecek kadar alici yok",
+           "many": "Birden cok alici duymaz oldu. Nedeni bilinmiyor"}}
+
+
 def _status_text(grid: str, st: dict, tr: bool) -> str:
     """The answer to STATUS, from the facts the map is drawn from."""
     if st.get("deaf"):
@@ -441,11 +453,15 @@ def _status_text(grid: str, st: dict, tr: bool) -> str:
                                  % (grid, k, n))
                 else:
                     parts.append(("%s: bolgesel sessizlik%s - %d/%d istasyon sessiz. "
-                                  "Olasi elektrik ya da altyapi kesintisi." if tr else
+                                  "%s." if tr else
                                   "%s: regional silence%s - %d of %d stations quiet. "
-                                  "Possible power or network outage.")
+                                  "%s.")
                                  % (grid, (" " + at + "'den beri" if tr else
-                                           " since " + at) if at else "", k, n))
+                                           " since " + at) if at else "", k, n,
+                                    _STATUS_WHY["tr" if tr else "en"].get(
+                                        c.get("reading"),
+                                        "Nedeni bilinmiyor" if tr
+                                        else "Cause unknown")))
             elif k:
                 parts.append(("%s: %d sabit istasyon, %d sessiz; bu kare icin "
                               "olagandisi degil." if tr else

@@ -170,7 +170,7 @@ if(t==="dark"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.c
       <li>APRS-IS ağından gelen paketleri ekranda gösterir (<strong>Logger</strong>)</li>
       <li>Konumunuzu belirli aralıklarla ağa gönderir (<strong>Sabit Konum / Fixed Beacon</strong>)</li>
       <li>Duyulan tüm istasyonları tablo ve harita üzerinde gösterir, gerçek APRS sembolleriyle (<strong>İstasyonlar / Harita</strong> — Web GUI)</li>
-      <li>Bir bölgede (veya tüm dünyada) çok sayıda istasyonun aynı anda susmasını tespit eder ve olası elektrik kesintisi uyarısı verir (<strong>Sessizlik Haritası</strong> — Web GUI)</li>
+      <li>Bir bölgede (veya tüm dünyada) çok sayıda istasyonun susmasını tespit eder ve bunun neye dayandığını söyler (<strong>Sessizlik Haritası</strong> — Web GUI)</li>
       <li>Alışılmadık uzunlukta RF linklerinden bant açılmalarını (tropo/Sporadik-E) tespit eder ve bildirir (<strong>RF Propagasyon Takibi</strong> — Web GUI)</li>
       <li>Türkiye Röle Veritabanı'ndaki çağrı işaretiyle APRS'te duyulan istasyonları şehir/frekans/ton bilgisiyle zenginleştirir ve APRS paketleri kesilince ya da geri gelince bildirim gönderir (<strong>Röle İzleyici</strong>)</li>
       <li>Duyulan istasyonların beacon yorumlarını yapay zekaya göndererek kulüp/kurum adını ve açıklamasını otomatik çıkarır (<strong>AI İstasyon Analizi</strong>)</li>
@@ -422,9 +422,9 @@ if(t==="dark"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.c
     <p>
       Duyulan tüm istasyonların canlı konumunu, gerçek APRS sembol setiyle
       (aprs.fi ile aynı sprite'lar) bir Leaflet haritasında gösterir.
-      Kırmızı kareler bir bölgede çok sayıda istasyonun aynı anda susmasını
-      (olası elektrik kesintisi), amber kareler ise sadece o bölgenin igate'inin
-      düştüğünü işaret eder — bkz. aşağıdaki <strong>Sessizlik Haritası</strong>.
+      İşaretli kareler çok sayıda istasyonun sustuğu bölgelerdir; rengi ve
+      işareti bunun neye dayandığını söyler — bkz. aşağıdaki
+      <strong>Sessizlik Haritası</strong>.
     </p>
     <p>
       <strong>Kesikli çizgiler</strong> alışılmadık uzunlukta gerçekleşmiş telsiz
@@ -466,7 +466,13 @@ if(t==="dark"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.c
       Her istasyonun kendi beacon aralığına göre bir "normal" temposu öğrenilir.
       Bir Maidenhead karesinde (4 karakter, örn. <code>KM38</code>) normalde aktif
       istasyonların büyük kısmı (aynı operatörün birden çok telsizi tek
-      sayılır) aynı anda beklenenden çok daha uzun süre sessiz kalırsa, bu bölge <strong>olası elektrik kesintisi</strong> olarak işaretlenir.
+      sayılır) beklenenden çok daha uzun süre sessiz kalırsa bu bölge uyarı verir.
+      Uyarı nedeni bilmez, dayanağını yazar: ◆ birden çok bağımsız alıcı
+      duyuyordu ve yakın zamanda sustular; ◇ art arda sustular ya da yeterince
+      alıcı yok; ○ en az yarısı internetten bağlıydı; △ hepsi tek alıcıdan
+      geliyordu. Haritadaki <strong>Bölge günlüğü</strong> bunları, son 24 saatin
+      saatlik seyrini ve eşiğin altına dönen bölgeleri listeler.
+      Sessizlik tek başına elektrik kesintisini kanıtlamaz.
       Eğer sessiz kalan tüm istasyonlar tek bir igate üzerinden geliyorsa ve o
       igate de sessizse, sebep <strong>igate arızası</strong> olarak ayırt edilir.
       Uyarılarda karenin en büyük şehri yazar (<code>KM38</code> için "İzmir
@@ -1171,9 +1177,10 @@ if(t==="dark"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.c
 
   <div class="card">
     <h3>Sessizlik Haritası'ndaki bir uyarı ne anlama gelir?</h3>
-    <p>Bir Maidenhead karesindeki normalde aktif istasyonların çoğu aynı
-       anda, beklenenden çok daha uzun süre sessiz kaldı — bu genellikle
-       bölgesel bir elektrik kesintisine işaret eder. Tek bir igate'in
+    <p>Bir Maidenhead karesindeki normalde aktif istasyonların çoğu
+       beklenenden çok daha uzun süre sessiz kaldı. Neden elektrik, internet,
+       ortak bir sunucu ya da rastlantı olabilir; uyarı neyin ölçüldüğünü
+       yazar, nedeni değil. Tek bir igate'in
        düşmesinden kaynaklanıyorsa "IGate arızası" olarak ayrı gösterilir.
        Bölgeyi sınırlamak için Monitor ayarlarındaki
        <code>silence_grids</code>'i kullanabilirsiniz.</p>
@@ -1481,10 +1488,9 @@ if(t==="dark"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.c
     <div class="card-title">Map Tab</div>
     <p>
       Shows the live position of every heard station on a Leaflet map,
-      using the real APRS symbol set (same sprites as aprs.fi). Red squares
-      mark a region where many stations fell silent together (possible
-      power outage); amber squares mean only that region's igate itself
-      went down — see <strong>Silence Map</strong> below.
+      using the real APRS symbol set (same sprites as aprs.fi). Marked squares
+      are areas where many stations went quiet; their colour and sign say what
+      that was measured from — see <strong>Silence Map</strong> below.
     </p>
     <p>
       <strong>Dashed lines</strong> are unusually long realised radio links —
@@ -1527,8 +1533,14 @@ if(t==="dark"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.c
       most of the normally-active stations (several radios of one
       operator count once) in a Maidenhead cell (4
       characters, e.g. <code>KM38</code>) fall silent for far longer than
-      expected at the same time, that cell is flagged as a <strong>possible
-      power outage</strong>. If every silent station in the cell shares one
+      expected, that cell raises an alert. The alert does not know the cause;
+      it says what it rests on: ◆ several independent receivers had heard them
+      and they stopped close together; ◇ they stopped one after another, or
+      there are too few receivers; ○ at least half were linked over the
+      internet; △ all came through one receiver. The <strong>Region
+      journal</strong> on the map lists them with the last 24 hours and the
+      areas that are below the threshold again. Silence alone does not prove a
+      power outage. If every silent station in the cell shares one
       igate and that igate is itself silent, the cause is reported as an
       <strong>igate failure</strong> instead.
       Alerts name the square's largest city ("İzmir area" for
@@ -2234,8 +2246,9 @@ if(t==="dark"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.c
   <div class="card">
     <h3>What does a Silence Map alert mean?</h3>
     <p>Most of the normally-active stations in a Maidenhead cell fell
-       silent at the same time, for far longer than expected — usually a
-       sign of a regional power outage. If it's caused by a single igate
+       silent for far longer than expected. Power, internet, a shared server
+       or chance can each do that; the alert says what was measured, not the
+       cause. If it's caused by a single igate
        going down, it's shown separately as an "IGate failure". You can
        scope the region with <code>silence_grids</code> in the Monitor settings.</p>
   </div>

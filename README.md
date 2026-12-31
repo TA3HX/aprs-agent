@@ -3,7 +3,7 @@
 [![Release](https://img.shields.io/github/v/release/TA3HX/aprs-agent)](https://github.com/TA3HX/aprs-agent/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Live worldwide APRS map with regional silence (power-outage) detection, RF
+Live worldwide APRS map with regional silence detection, RF
 propagation openings and DMWGPT, an AI message gateway over APRS.
 
 An open-source APRS-IS agent written in Python, with a web interface and a
@@ -897,6 +897,7 @@ aprs-agent/
 ├── extension_server.py          # Local TCP server for external clients
 ├── packet_parser.py             # Rule-based APRS packet parser (coord→locator, freq, tone, Object packets, wx…)
 ├── cell_places.py               # Place name for a Maidenhead square (table in static/)
+├── silence_reading.py           # What an alert was measured from, in one word and sentence
 ├── silence_trial.py             # Second silence rule, recorded only where aprs_silence_trial.db exists
 ├── station_db.py                # In-memory station registry; Turkey Repeaters DB enrichment; online/offline detection; AI analysis queue
 ├── extensions/

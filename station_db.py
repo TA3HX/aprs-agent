@@ -1043,6 +1043,77 @@ def cell_silence_history(path: str, cell: str,
         con.close()
 
 
+# Two snapshots further apart than this are two episodes, as in the live hold.
+_JOURNAL_JOIN_S = 3600
+
+
+def silence_journal(path: str, now: float, hours: int = 24) -> dict[str, Any]:
+    """The last `hours` of stored snapshots as episodes per square.
+
+    {"strips": {cell: [one value an hour, oldest first]}, "ended": [...],
+    "last_run": ts}. A strip value is the largest silent share of that hour,
+    0 where a scan ran and the square was not in it, None where none ran.
+    `ended` are episodes of at least two snapshots that the newest scans no
+    longer contain, newest end first. That a square left the list does not
+    say its stations came back: after 24 h unheard they leave the count. The
+    names of its last snapshot are given so the caller can look.
+    """
+    out: dict[str, Any] = {"strips": {}, "ended": [], "last_run": 0}
+    if not Path(path).exists():
+        return out
+    start = int(now) - hours * 3600
+    con = _connect(path)
+    try:
+        rows = con.execute(
+            "SELECT cell, ts, silent, baseline, silent_calls FROM "
+            "silence_history WHERE ts >= ? AND alert = 1 ORDER BY cell, ts",
+            (start,)).fetchall()
+        runs = {int(r[0]) for r in con.execute(
+            "SELECT DISTINCT ts FROM silence_history WHERE ts >= ?", (start,))}
+        try:
+            runs |= {int(r[0]) for r in con.execute(
+                "SELECT ts FROM silence_runs WHERE ts >= ?", (start,))}
+        except sqlite3.OperationalError:
+            pass                    # written by the next snapshot
+    except sqlite3.Error:
+        return out
+    finally:
+        con.close()
+    if not runs:
+        return out
+    order = sorted(runs)
+    out["last_run"] = order[-1]
+    recent = order[-2] if len(order) > 1 else order[-1]
+
+    def hour(ts: int) -> int:
+        return min(hours - 1, (ts - start) // 3600)
+
+    ran = {hour(t) for t in runs}
+    blank = [0.0 if h in ran else None for h in range(hours)]
+    episodes: "list[list]" = []
+    for r in rows:
+        if (episodes and episodes[-1][-1][0] == r[0]
+                and r[1] - episodes[-1][-1][1] <= _JOURNAL_JOIN_S):
+            episodes[-1].append(r)
+        else:
+            episodes.append([r])
+        strip = out["strips"].setdefault(r[0], list(blank))
+        share = round(min(1.0, r[2] / r[3]), 2) if r[3] else 0.0
+        strip[hour(r[1])] = max(strip[hour(r[1])] or 0.0, share)
+    for ep in episodes:
+        if len(ep) < 2 or ep[-1][1] >= recent:
+            continue
+        try:
+            calls = json.loads(ep[-1][4] or "[]")
+        except ValueError:
+            calls = []
+        out["ended"].append({
+            "cell": ep[0][0], "start": int(ep[0][1]), "end": int(ep[-1][1]),
+            "peak": max(int(r[2]) for r in ep), "calls": calls})
+    out["ended"].sort(key=lambda e: -e["end"])
+    return out
+
+
 def load_silence_history(path: str, ts: int) -> dict[str, Any]:
     """Return the snapshot nearest to (at or before) the requested time.
 
@@ -3907,8 +3978,19 @@ class StationDB:
             if c["alert"] and start:
                 c["since"] = int(start)
         now = int(time.time())
+        deaf = bool(self.deaf_since())
         con = _connect(path)
         try:
+            # That a scan ran, alerts or none. Without it "nothing was
+            # silent" and "nobody looked" are the same missing rows. A deaf
+            # scan judged nothing and is not one.
+            con.execute("CREATE TABLE IF NOT EXISTS silence_runs ("
+                        "ts INTEGER PRIMARY KEY, cells INTEGER)")
+            if not deaf:
+                con.execute("INSERT OR REPLACE INTO silence_runs VALUES (?,?)",
+                            (now, len(cells)))
+            con.execute("DELETE FROM silence_runs WHERE ts < ?",
+                        (now - self._HISTORY_RETENTION_S,))
             con.execute(
                 "CREATE TABLE IF NOT EXISTS silence_history ("
                 "ts INTEGER, cell TEXT, baseline INTEGER, silent INTEGER,"
@@ -4251,7 +4333,7 @@ class StationDB:
                 "cell": cell, "baseline": 0, "silent": 0,
                 "silent_calls": [], "gate_of": {}, "first_silent": None,
                 "suspect_position": 0, "pos": {}, "owners": set(),
-                "last_stop": 0.0,
+                "last_stop": 0.0, "on_air": set(),
             })
             c["baseline"] += 1
             # The ratio's denominator in operators. A set add and a string
@@ -4267,6 +4349,8 @@ class StationDB:
                 # since: neither silent nor heard (F-2026-10-07-06).
                 awaiting += 1
                 newest_break = max(newest_break, listen_from)
+            if gap <= threshold and now - r.last_seen <= threshold:
+                c["on_air"].add(_call_owner(r.callsign))
             if seen is not None:
                 own = _call_owner(r.callsign)
                 s = seen.setdefault(cell, {}).setdefault(own, [0, 0, 0])
@@ -4468,6 +4552,12 @@ class StationDB:
                 # decides nothing.
                 "sites": n_sites,
                 "sites_colocated": n_near,
+                # Of `sites`, those with another device in this square still
+                # heard: the operator is on the air, one of their radios is
+                # not. Reported only; the rule counts them as silent
+                # (F-2026-12-31-01).
+                "sites_on_air": len({_call_owner(x) for x in c["silent_calls"]}
+                                    & c["on_air"]),
                 # Gates that are somebody else's, and stations that reach
                 # APRS-IS through their own uplink and so were never
                 # independently observed at all.

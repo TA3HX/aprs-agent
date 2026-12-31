@@ -39,6 +39,7 @@ from aiohttp import WSCloseCode, web
 import config as cfg_module
 import aprs_connection
 import cell_places
+import silence_reading
 import silence_trial
 import live_apply
 import extension_server as ext_server_module
@@ -112,9 +113,9 @@ def _public_base(request: "web.Request", cfg: dict) -> str:
 # "APRS-Agent", the admin panel's name, so a search result said nothing about
 # a map (2026-11-29). The admin panel keeps its own title.
 PUBLIC_DESC = ("A live, read-only map of the APRS-IS feed: stations and their "
-               "last positions, regional silence that may mean a power or "
-               "network outage, and RF propagation openings between stations "
-               "and igates.")
+               "last positions, areas where many stations went quiet and what "
+               "that was measured from, and RF propagation openings between "
+               "stations and igates.")
 
 
 def _gzipped_index(public: bool = False,
@@ -147,7 +148,7 @@ def _gzipped_index(public: bool = False,
             name = html.escape(title or "APRS-Agent")
             raw = raw.replace(
                 b"<title>APRS-Agent</title>",
-                ("<title>Live APRS map – outage alerts and propagation "
+                ("<title>Live APRS map – regional silence and propagation "
                  "openings · %s</title>" % name).encode(), 1)
             inject += ('<meta name="description" content="%s">'
                        '<meta property="og:title" content="Live APRS map · %s">'
@@ -1848,6 +1849,7 @@ class AgentManager:
                 for cell in opened:
                     # A copy: the cached cell is shared with the map's requests.
                     c = dict(alerts[cell])
+                    _alert_facts(self._station_db, c)
                     c["hazards"] = self._station_db.hazards_in(
                         cell, c.get("since"))
                     note = ""
@@ -2266,6 +2268,8 @@ class AgentManager:
             if c is not None:
                 out["cell"] = {k: c.get(k) for k in
                                ("baseline", "silent", "alert", "cause")}
+                if c.get("alert"):
+                    out["cell"]["reading"] = _alert_facts(db, dict(c))
                 if c.get("alert") and self._silence_active.get(grid):
                     out["cell"]["since"] = int(self._silence_active[grid])
         now = time.time()
@@ -2575,7 +2579,8 @@ class AgentManager:
                    f"be confirmed. One shared path failing explains this "
                    f"better than a regional outage")
         else:
-            pre = "multiple igates involved — infrastructure/power outage possible"
+            pre = silence_reading.text(
+                c.get("reading") or silence_reading.reading(c))
         # Off the loop: this reads silence_history, and a lock wait long
         # enough to outlast the registry flush would otherwise stall every
         # request while it waits (tools/check_db_lock.py).
@@ -2635,7 +2640,11 @@ class AgentManager:
             cause = (f"One shared gate ({c.get('shared_gate') or '?'}) — "
                      f"not visible to this agent, so its own state is unknown")
         else:
-            icon, cause = "🔴", "Regional silence — possible outage"
+            # The evidence, not a cause (F-2026-12-31-01). Red is kept for
+            # the one reading that several receivers stand behind.
+            kind = c.get("reading") or silence_reading.reading(c)
+            icon = "🔴" if kind == "many" else "🟠"
+            cause = silence_reading.text(kind)
         msg = (f"{icon} SILENCE ALERT — {cell_places.label(c['cell'])}\n"
                f"{c['silent']} of {c['baseline']} stations silent "
                f"({int(c['ratio'] * 100)}%)\n{cause}\n"
@@ -2659,11 +2668,12 @@ class AgentManager:
         lines = []
         for ts, c, note in pending:
             shared = c["cause"] in ("igate", "shared_gate")
-            icon = "🟡" if shared else "🔴"
+            kind = c.get("reading") or silence_reading.reading(c)
+            icon = "🟡" if shared else "🔴" if kind == "many" else "🟠"
             hhmm = time.strftime("%H:%M", time.localtime(ts))
             tag = (" (igate)" if c["cause"] == "igate"
                    else " (one shared gate)" if c["cause"] == "shared_gate"
-                   else "")
+                   else f"\n   {silence_reading.text(kind)}")
             line = (f"{icon} {hhmm} {cell_places.label(c['cell'])} — {c['silent']}/"
                     f"{c['baseline']} silent{tag}")
             # The strongest candidate only: a digest can carry a dozen cells.
@@ -3419,7 +3429,7 @@ async def public_llms(request: web.Request) -> web.Response:
         f"# {title}",
         "",
         "> A live, read-only map of the APRS-IS feed: stations and their last",
-        "> positions, regional silence that may mean a power or network outage,",
+        "> positions, areas where many stations went quiet (not proof of an outage),",
         "> and RF propagation openings between stations and igates.",
         "",
         "- Everything shown is what amateur radio stations already broadcast",
@@ -3491,6 +3501,7 @@ async def silence_feed(request: web.Request) -> web.Response:
                 continue
             cell = {k: c.get(k) for k in ("baseline", "silent", "alert", "cause")}
             cell["since"] = int(since)
+            cell["reading"] = _alert_facts(db, dict(c))
             entries.append({
                 "id": "tag:aprsagent.com,2026:silence/%s/%d" % (c["cell"], int(since)),
                 "updated": since,
@@ -4947,6 +4958,16 @@ async def get_clusters(request: web.Request) -> web.Response:
 
 
 @routes.get("/api/silence")
+def _alert_facts(db, c: dict) -> str:
+    """Adds `onset` to an alerting cell unless it is there, and names the
+    evidence (silence_reading). The map, the messages, the feed and the
+    gateway all say the one this returns."""
+    if "onset" not in c:
+        c["onset"] = db.onset_facts(c.get("silent_calls") or [])
+    c["reading"] = silence_reading.reading(c)
+    return c["reading"]
+
+
 async def get_silence(request: web.Request) -> web.Response:
     """Maidenhead cells with recently-silent station clusters (map overlay)."""
     mgr: AgentManager = request.app["manager"]
@@ -4992,6 +5013,7 @@ async def get_silence(request: web.Request) -> web.Response:
             o["returned"] = sorted(mgr._silence_seen.get(c["cell"], set())
                                    - now_silent)
             c["onset"] = o
+            _alert_facts(mgr._station_db, c)
     # F-35. An empty `cells` used to be the only thing the map was told, and it
     # drew the only conclusion available: nothing is silent anywhere. These two
     # fields let it say the true thing instead — that we cannot hear, since
@@ -5000,6 +5022,10 @@ async def get_silence(request: web.Request) -> web.Response:
     deaf_since = mgr._station_db.deaf_since()
     awaiting = getattr(mgr._station_db, "silence_awaiting", (0, 0.0))
     return web.json_response({"cells": cells,
+                              # When these cells were computed. A page left
+                              # open, or a reading held while the feed is
+                              # deaf, is otherwise shown as if it were now.
+                              "read_at": int(_cells_cache[0]),
                               # How many were measured, so the filter above is
                               # visible rather than something a reader has to
                               # infer from a number that quietly got smaller.
@@ -5017,6 +5043,45 @@ async def get_silence(request: web.Request) -> web.Response:
                               # of the world. Not a cell, not an alert.
                               "quake_watch": _quake_watch_public(
                                   list(mgr._quake_watches.values()))})
+
+
+# One reader's request serves everyone for a minute: the record it reads
+# gains a row every ten.
+_JOURNAL_TTL_S = 60.0
+_JOURNAL_ENDED_MAX = 12
+_journal_cache: "dict[str, tuple[float, dict]]" = {}
+
+
+@routes.get("/api/silence/journal")
+async def get_silence_journal(request: web.Request) -> web.Response:
+    """The last 24 h by square: an hourly strip for each square alerting now,
+    and the ones that dropped back below the rule, with how many of their
+    stations have been heard since."""
+    mgr: AgentManager = request.app["manager"]
+    db, path = mgr._station_db, mgr._sta_db_path
+    now = time.time()
+    at, body = _journal_cache.get(path, (0.0, {}))
+    if not at or now - at > _JOURNAL_TTL_S:
+        j = await asyncio.get_running_loop().run_in_executor(
+            None, station_db_module.silence_journal, path, now)
+        live = {c["cell"] for c in await silence_cells_cached(db, path)
+                if c["alert"]}
+        ended = []
+        for e in j["ended"]:
+            if e["cell"] in live or any(e["cell"] == x["cell"] for x in ended):
+                continue                # its strip says it
+            recs = [db._stations.get(x) for x in e["calls"]]
+            ended.append({
+                "cell": e["cell"], "place": cell_places.place(e["cell"]),
+                "start": e["start"], "end": e["end"], "peak": e["peak"],
+                "n": len(recs),
+                "back": sum(1 for r in recs
+                            if r is not None and r.last_seen > e["end"])})
+        body = {"hours": 24, "last_run": j["last_run"],
+                "strips": {c: s for c, s in j["strips"].items() if c in live},
+                "ended": ended[:_JOURNAL_ENDED_MAX], "ended_total": len(ended)}
+        _journal_cache[path] = (now, body)
+    return web.json_response(body)
 
 
 @routes.get("/api/silence/evidence")
@@ -6229,6 +6294,7 @@ def _build_public_app(mgr: "AgentManager") -> web.Application:
         # Same facts /api/silence already exposes (callsigns, positions,
         # silence times), just organised for triage — nothing new is revealed.
         web.get("/api/missing", get_missing),
+        web.get("/api/silence/journal", get_silence_journal),
         web.get("/api/silence/range", get_silence_range),
         web.get("/api/silence/history", get_silence_history),
         web.get("/api/prop", get_prop),

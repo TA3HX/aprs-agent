@@ -57,7 +57,8 @@ WATCHES = {
 def manager(deaf=0.0):
     return types.SimpleNamespace(
         get_config=lambda: {"public_base_url": "https://map.example.org/"},
-        _station_db=types.SimpleNamespace(deaf_since=lambda: deaf),
+        _station_db=types.SimpleNamespace(deaf_since=lambda: deaf,
+                                          onset_facts=lambda calls: {}),
         _sta_db_path="",
         # KM46 alerts but is not announced yet: no episode start
         _silence_active={"KM38": NOW - 1800, "FN31": NOW - 900},

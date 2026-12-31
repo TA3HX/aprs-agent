@@ -150,7 +150,8 @@ async def main() -> int:
     try:
         now = time.time()
         mgr = types.SimpleNamespace(
-            _station_db=types.SimpleNamespace(deaf_since=lambda: 0.0),
+            _station_db=types.SimpleNamespace(deaf_since=lambda: 0.0,
+                                              onset_facts=lambda calls: {}),
             _sta_db_path="", _silence_active={"KM38": SINCE},
             _quake_watches={
                 "near": {"alert": "orange", "ts": now - 3600, "lat": 38.3,

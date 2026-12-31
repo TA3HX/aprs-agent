@@ -240,7 +240,29 @@ body.public .stat-bar .cell.diag{display:none!important}
 .mod-status .mb.warn .dot{background:#f5c211}
 .mod-status .mb.bad .dot{background:#f66151}
 /* Active silence events */
-.alert-panel{max-height:132px;overflow-y:auto;border-bottom:1px solid var(--border2);background:rgba(224,27,36,.07)}
+/* The region journal (2026-12-31): which areas went quiet, what that was
+   measured from, how the last 24 h went, and which are below the rule again.
+   Beside the map where there is room, above it on a narrow screen. */
+.alert-panel{max-height:min(46vh,360px);overflow-y:auto;border-bottom:1px solid var(--border2);background:var(--sidebar);color:var(--fg)}
+.map-panel>.alert-panel{position:absolute;left:0;top:0;bottom:0;width:330px;max-height:none;border-bottom:0;border-right:1px solid var(--border2);z-index:1002}
+body.j-side.al-open #map{margin-left:330px}
+body.j-side.al-open .map-overlays{left:338px}
+body.j-side.al-open .map-hint{left:330px}
+.j-head{display:flex;align-items:baseline;gap:8px;padding:10px 14px 2px}
+.j-head b{font-size:14px;flex:1}
+.j-dim{color:var(--dim);font-size:11.5px;line-height:1.45}
+.j-stale{color:#f5c211}
+.j-limit{padding:0 14px 9px;border-bottom:1px solid var(--border2)}
+.j-sec{padding:12px 14px 4px;font-size:11.5px;font-weight:600;color:var(--fg2)}
+.j-ico{flex:0 0 18px;text-align:center;font-size:14px;line-height:1.3}
+.j-body{flex:1;min-width:0}
+.j-why{font-size:12.5px;line-height:1.4;color:var(--fg2);margin:1px 0 2px}
+.j-strip{display:flex;align-items:flex-end;gap:1px;height:16px;margin-top:5px}
+.j-strip i{flex:1;background:currentColor;min-height:1px}
+.j-strip i.none{height:100%;opacity:.35;background:repeating-linear-gradient(45deg,var(--dim) 0 1px,transparent 1px 4px)}
+.j-mark{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--sidebar);border:2px solid;font-size:12px;line-height:1;cursor:pointer}
+.sil-why{font-weight:600;line-height:1.35;margin:3px 0 5px}
+.sil-more summary{cursor:pointer;padding:5px 0;color:var(--accent2)}
 /* Sits above the alert list and deliberately does not look like it: an alert
    is something we measured, this is us admitting we cannot measure. Amber, not
    red — nothing out there is known to be wrong. */
@@ -250,15 +272,12 @@ body.public .stat-bar .cell.diag{display:none!important}
 .map-legend .leg-opt input{margin:0}
 .deaf-bar{padding:7px 14px;border-bottom:1px solid var(--border2);font-size:12px;
   background:rgba(245,194,17,.12);color:#f5c211;line-height:1.45}
-.alert-row{display:flex;gap:8px;align-items:baseline;padding:6px 14px;border-bottom:1px solid rgba(255,255,255,.04);font-size:11px;cursor:pointer}
+.alert-row{display:flex;gap:8px;align-items:flex-start;padding:9px 14px;border:0;border-bottom:1px solid rgba(255,255,255,.06);font:inherit;font-size:13px;color:inherit;background:none;width:100%;text-align:left;cursor:pointer}
 .alert-row:hover{background:rgba(255,255,255,.05)}
 .alert-row:hover .alert-cell{text-decoration:underline}
 .alert-row:last-child{border-bottom:none}
-.alert-cell{font-weight:600;color:#f66;font-family:'Consolas',monospace}
+.alert-cell{font-weight:600}
 .cell-code{font-size:.85em;font-weight:400;opacity:.7;font-family:Consolas,monospace}
-.alert-cell.ig{color:#f5c211}
-.alert-cell.sg{color:#ff7800}
-.alert-txt{color:var(--fg2)}
 .alert-ai{color:#8ff0a4}
 /* Stations still off the air after an alert — triage order, longest first */
 .miss-panel{max-height:132px;overflow-y:auto;border-bottom:1px solid var(--border2);background:rgba(245,194,17,.07)}
@@ -479,6 +498,7 @@ body.sb-collapsed .sidebar{display:none}
 .miss-sum{background:rgba(245,194,17,.12);color:#f5c211}
 .alert-panel,.miss-panel{display:none}
 body.al-open .alert-panel:not([hidden]){display:block}
+.alert-sum.calm{background:none;color:var(--fg2)}
 body.ms-open .miss-panel:not([hidden]){display:block}
 body.public .sb-toggle{display:none!important}
 @media(max-width:700px){
@@ -612,9 +632,8 @@ body.public .sb-toggle{display:none!important}
 :root[data-theme="light"] .deaf-bar{background:rgba(181,122,24,.12);color:#7a4f0a}
 :root[data-theme="light"] .alert-row,:root[data-theme="light"] .miss-row{border-bottom-color:rgba(34,32,26,.07)}
 :root[data-theme="light"] .alert-row:hover{background:rgba(34,32,26,.05)}
-:root[data-theme="light"] .alert-cell{color:#b3261e}
-:root[data-theme="light"] .alert-cell.ig{color:#8a5a0c}
-:root[data-theme="light"] .alert-cell.sg{color:#a84f00}
+:root[data-theme="light"] .j-stale{color:#8a5a0c}
+:root[data-theme="light"] .sil-more summary{color:#24506e}
 :root[data-theme="light"] .alert-ai,:root[data-theme="light"] .prop-est,:root[data-theme="light"] .s-freq{color:#2e7d4f}
 :root[data-theme="light"] .miss-head,:root[data-theme="light"] .miss-call,:root[data-theme="light"] .miss-cellhdr,
 :root[data-theme="light"] .sil-quake,:root[data-theme="light"] .sil-suspect,:root[data-theme="light"] .tl-label.hist{color:#8a5a0c}
@@ -642,7 +661,7 @@ body.public .sb-toggle{display:none!important}
 :root[data-theme="light"] .leaflet-container a.leaflet-popup-close-button{color:#635c50}
 :root[data-theme="light"] table.sta td{border-bottom-color:rgba(34,32,26,.07)}
 :root[data-theme="light"] table.sta tr:hover td{background:rgba(34,32,26,.04)}
-:root[data-theme="light"] .alert-sum{background:rgba(176,65,62,.1);color:#b3261e}
+:root[data-theme="light"] .alert-sum:not(.calm){background:rgba(176,65,62,.1);color:#b3261e}
 :root[data-theme="light"] .miss-sum{background:rgba(181,122,24,.12);color:#7a4f0a}
 :root[data-theme="light"] #full-feed-warn{background:#f3e7c4!important;color:#5c4a12!important}
 :root[data-theme="light"] .qw-hot{color:#a84f00}
@@ -1040,10 +1059,11 @@ body.public .sb-toggle{display:none!important}
     <button class="legend-toggle" id="leg-btn" onclick="legToggle()"
             aria-expanded="false"><span data-i="leg_key">Colours and layers</span> <span id="leg-arrow">▾</span></button>
     <div class="map-legend">
-      <span><i style="background:#e01b24"></i><em data-i="sil_outage">Regional silence (possible outage)</em></span>
+      <span><i style="background:#e01b24"></i><em data-i="rd_many">Heard by several receivers, stopped close together; cause unknown</em></span>
+      <span><i style="background:#5e7690"></i><em data-i="leg_unclear">Stopped one after another, or too few receivers to tell</em></span>
       <span><i style="background:#f5c211"></i><em data-i="sil_igate">IGate failure</em></span>
       <span><i style="background:#ff7800"></i><em data-i="sil_shared_gate">One shared gate — its own state unknown</em></span>
-      <span><i style="background:#9141ac"></i><em data-i="sil_backbone">Internet-connected clients — no local witness</em></span>
+      <span><i style="background:#9141ac"></i><em data-i="rd_net">Most were linked over the internet, not heard by a local receiver</em></span>
       <span><i style="background:#77767b"></i><em data-i="leg_chronic">Measured, not announced</em></span>
       <span><i style="background:#2ec27e"></i><em data-i="leg_prop1">Opening &lt; 600 km</em></span>
       <span><i style="background:#62a0ea"></i><em data-i="leg_prop2">600–1200 km</em></span>
@@ -1206,7 +1226,18 @@ const S={en:{
   btn_clear:"Clear",btn_autoscroll:"Auto Scroll",
   tab_log:"Live Log",tab_sta:"Stations",tab_map:"Map",
   map_offline:"Map library could not be loaded — an internet connection is required for map tiles.",
-  sil_outage:"Regional silence (possible outage)",sil_igate:"IGate failure",
+  rd_igate:"All came through one receiver, and it went quiet too",rd_gate:"All came through one receiver whose own state is unknown",
+  rd_net:"Most were linked over the internet, not heard by a local receiver",rd_spread:"They stopped one after another, not together",
+  rd_few:"Too few independent receivers to say much about the area",rd_many:"Heard by several receivers, stopped close together; cause unknown",
+  leg_unclear:"Stopped one after another, or too few receivers to tell",
+  j_title:"Region journal",j_read:"Read at {t}",j_stale:"Last reading {t}; nothing newer to show",j_hist:"As it was at {t}",
+  j_none:"No monitored area is past the threshold.",
+  j_limit:"Silence alone does not prove a power outage. This is not an emergency service.",
+  j_ops:"{s} of {b} operators quiet",j_dev:"{n} devices",j_onair:"{n} of them still on the air with another device",
+  j_strip:"Last 24 hours, one bar an hour: share of stations quiet. Flat: below the threshold. Hatched: not measured.",
+  j_ended:"Below the threshold again, last 24 h",j_ended_row:"{a} to {b} · heard since: {k} of {n} stations",j_more:"and {n} more",
+  j_detail:"Details",
+  sil_outage:"Regional silence, cause unknown",sil_igate:"IGate failure",
   sil_shared_gate:"One shared gate — its own state unknown",
   sil_backbone:"Internet-connected clients — no local witness",
   sil_no_local:"Not announced: not one of these stations was heard by an igate — every one either gated itself or dialled the APRS-IS backbone directly. Their silence is an internet or app dropout, and says nothing about this region.",
@@ -1279,7 +1310,7 @@ const S={en:{
     +"from the APRS symbol its operator chose, not from what the equipment "
     +"actually is, and the position, comment and weather values are whatever "
     +"the station transmitted about itself.",
-  pl_area:"{c} area, {cc}",pl_near:"nearest city {c}, {cc} ({k} km)",al_wait:"Checking for silence alerts…",al_sum:"{n} active silence alerts",al_sum_one:"1 active silence alert",
+  pl_area:"{c} area, {cc}",pl_near:"nearest city {c}, {cc} ({k} km)",al_wait:"Checking for silence alerts…",al_sum:"Stations went quiet in {n} areas",al_sum_one:"Stations went quiet in 1 area",
   miss_sum:"{n} stations still off the air",miss_sum_one:"1 station still off the air",
   miss_title:"Still off the air ({n})",
   miss_hint:"— no APRS signal since the time shown. Not a confirmed emergency.",
@@ -1296,7 +1327,7 @@ const S={en:{
   pub_home:"Home",pub_default_title:"APRS-Agent",pub_default_sub:"Live worldwide APRS-IS monitoring — station map, regional silence detection, RF propagation",pub_live:"live",
   cap_log:"Raw APRS packets exactly as they arrive from the APRS-IS network, in real time.",
   cap_sta:"Every station heard by this receiver — type, location, frequency and whether it is currently active.",
-  cap_map:"Live position of every station heard. A red square means many stations in that area fell silent together — a possible power outage; amber means the local internet gateway failed. Dashed lines are unusually long radio links — a possible band opening.",
+  cap_map:"Live position of every station heard. A marked square is an area where many stations went quiet; its colour says what that was measured from. Silence alone does not prove a power outage. Dashed lines are unusually long radio links — a possible band opening.",
   pub_port:"Public View Port",
   pub_port_hint:"Read-only Live Log / Stations / Map page on this port — no settings, no start/stop. 0 = off. Only this port is safe to expose to the internet.",
   sta_h_call:"Callsign",sta_h_type:"Type",sta_h_loc:"Location",sta_h_org:"Organization",sta_h_freq:"Freq (MHz)",sta_h_status:"Status",sta_h_seen:"Last Heard",
@@ -1371,7 +1402,18 @@ const S={en:{
   btn_clear:"Temizle",btn_autoscroll:"Otomatik Kaydır",
   tab_log:"Canlı Log",tab_sta:"İstasyonlar",tab_map:"Harita",
   map_offline:"Harita kütüphanesi yüklenemedi — harita karoları için internet bağlantısı gerekir.",
-  sil_outage:"Bölgesel sessizlik (olası kesinti)",sil_igate:"IGate arızası",
+  rd_igate:"Hepsi tek alıcıdan geliyordu, o alıcı da sustu",rd_gate:"Hepsi tek alıcıdan geliyordu, alıcının durumu bilinmiyor",
+  rd_net:"Çoğu internetten bağlıydı, yerel bir alıcı duymuyordu",rd_spread:"Birlikte değil, art arda sustular",
+  rd_few:"Bölge için söz söyleyecek kadar bağımsız alıcı yok",rd_many:"Birden çok alıcı duyuyordu, yakın zamanda sustular; nedeni bilinmiyor",
+  leg_unclear:"Art arda sustular ya da söz söyleyecek kadar alıcı yok",
+  j_title:"Bölge günlüğü",j_read:"Okuma: {t}",j_stale:"Son okuma: {t}; daha yenisi yok",j_hist:"{t} anındaki durum",
+  j_none:"İzlenen bölgelerde eşik aşılmadı.",
+  j_limit:"Sessizlik tek başına elektrik kesintisini kanıtlamaz. Bu bir acil durum hizmeti değildir.",
+  j_ops:"{s}/{b} operatör sessiz",j_dev:"{n} cihaz",j_onair:"{n} operatörün başka cihazı hâlâ yayında",
+  j_strip:"Son 24 saat, her çubuk bir saat: susan istasyonların payı. Düz çizgi: eşiğin altında. Taralı: ölçüm yok.",
+  j_ended:"Eşiğin altına dönenler, son 24 saat",j_ended_row:"{a} - {b} · sonradan duyulan: {k}/{n} istasyon",j_more:"ve {n} bölge daha",
+  j_detail:"Ayrıntılar",
+  sil_outage:"Bölgesel sessizlik, nedeni bilinmiyor",sil_igate:"IGate arızası",
   sil_shared_gate:"Tek ortak gate — kendi durumu bilinmiyor",
   sil_backbone:"İnternete bağlı istemciler — yerel tanık yok",
   sil_no_local:"Duyurulmadı: bu istasyonların hiçbirini bir igate duymadı — her biri ya kendini gateledi ya da doğrudan APRS-IS omurgasına bağlandı. Sessizlikleri bir internet ya da uygulama kopmasıdır, bu bölge hakkında bir şey söylemez.",
@@ -1445,7 +1487,7 @@ const S={en:{
     +"cihazın gerçekte ne olduğundan değil, operatörünün seçtiği APRS "
     +"sembolünden türetilir; konum, yorum ve hava değerleri de istasyonun "
     +"kendisi hakkında yaydığı bilgilerdir.",
-  pl_area:"{c} çevresi, {cc}",pl_near:"en yakın şehir {c}, {cc} ({k} km)",al_wait:"Sessizlik uyarılarına bakılıyor…",al_sum:"{n} aktif sessizlik uyarısı",al_sum_one:"1 aktif sessizlik uyarısı",
+  pl_area:"{c} çevresi, {cc}",pl_near:"en yakın şehir {c}, {cc} ({k} km)",al_wait:"Sessizlik uyarılarına bakılıyor…",al_sum:"{n} bölgede istasyonlar sustu",al_sum_one:"1 bölgede istasyonlar sustu",
   miss_sum:"{n} istasyon hâlâ yayında değil",miss_sum_one:"1 istasyon hâlâ yayında değil",
   miss_title:"Hâlâ yayında değil ({n})",
   miss_hint:"— gösterilen saatten beri APRS sinyali yok. Teyit edilmiş bir acil durum değildir.",
@@ -1462,7 +1504,7 @@ const S={en:{
   pub_home:"Ana sayfa",pub_default_title:"APRS-Agent",pub_default_sub:"Dünya çapında canlı APRS-IS izleme — istasyon haritası, bölgesel sessizlik tespiti, RF yayılımı",pub_live:"canlı",
   cap_log:"APRS-IS ağından geldiği anda, ham APRS paketleri.",
   cap_sta:"Bu alıcının duyduğu tüm istasyonlar — tür, konum, frekans ve şu an aktif olup olmadıkları.",
-  cap_map:"Duyulan her istasyonun canlı konumu. Kırmızı kare, o bölgedeki birçok istasyonun aynı anda susduğunu gösterir — olası elektrik kesintisi; amber ise yerel internet geçidinin arızalandığı anlamına gelir. Kesikli çizgiler alışılmadık uzunlukta telsiz linkleri — olası bant açılması.",
+  cap_map:"Duyulan her istasyonun canlı konumu. İşaretli kare, birçok istasyonun sustuğu bölgedir; rengi bunun neye dayandığını söyler. Sessizlik tek başına elektrik kesintisini kanıtlamaz. Kesikli çizgiler alışılmadık uzunlukta telsiz linkleri — olası bant açılması.",
   pub_port:"Halka Açık İzleme Portu",
   pub_port_hint:"Bu portta salt-okunur Canlı Log / İstasyonlar / Harita sayfası sunulur — ayar ve başlat/durdur yoktur. 0 = kapalı. İnternete yalnızca bu portu açın.",
   sta_h_call:"Çağrı İşareti",sta_h_type:"Tür",sta_h_loc:"Konum",sta_h_org:"Dernek/Kuruluş",sta_h_freq:"Frek (MHz)",sta_h_status:"Durum",sta_h_seen:"Son Görülme",
@@ -1507,7 +1549,7 @@ function applyLang(){
   // Turkish. The operator's own name after the dot stays (2026-12-25).
   if(window.PUBLIC){
     if(!titleEn)titleEn=document.title;
-    document.title=lang==='tr'?titleEn.replace('Live APRS map – outage alerts and propagation openings','Canlı APRS haritası – kesinti uyarıları ve propagasyon açılımları'):titleEn;
+    document.title=lang==='tr'?titleEn.replace('Live APRS map – regional silence and propagation openings','Canlı APRS haritası – bölgesel sessizlik ve propagasyon açılımları'):titleEn;
   }
   document.querySelectorAll('[data-i]').forEach(el=>{const k=el.getAttribute('data-i');const v=t(k);if(el.tagName==='INPUT')el.placeholder=v;else el.textContent=v});
   // <select data-i-opt="prefix"> — each <option> translated as prefix_<value>
@@ -1857,6 +1899,7 @@ async function pollSilence(){
   // (F-2026-12-29-01)
   await Promise.all([
     api('GET','/api/silence').then(s=>{if(tlLive)renderSilence(s.cells||[],s)}).catch(quiet),
+    jFetch().catch(quiet),
     api('GET','/api/missing').then(m=>{if(tlLive)renderMissing(m.missing||[],m.places)}).catch(quiet)]);
 }
 // The slim station list no longer carries last_seen_ago_s — it is last_seen
@@ -2587,7 +2630,7 @@ function tlPlay(){
   },500);
 }
 // ── Silence overlay: Maidenhead cells where stations fell silent together ──
-let silRects={};
+let silRects={},silMarks={};
 // Three causes now, not two. "One shared gate" is the case where every silent
 // station arrived through a gate this agent cannot see — which used to be
 // reported as a regional outage because its silence could not be proven.
@@ -2608,10 +2651,20 @@ function cellHtml(cell,p){
   const n=placeTxt(p);
   return n?esc(n)+' <span class="cell-code">'+esc(cell)+'</span>':esc(cell);
 }
+// silence_reading.py's kinds: sign and colour. Red only for the one that
+// several receivers stand behind.
+const RD={many:['◆','#e01b24'],spread:['◇','#5e7690'],few:['◇','#5e7690'],
+          net:['○','#9141ac'],gate:['△','#ff7800'],igate:['▲','#f5c211']};
+const rdOf=c=>RD[c.reading]||null;
+const whyTxt=c=>rdOf(c)?t('rd_'+c.reading):silCauseText(c.cause);
+let silMore=false;      // the popup is rewritten on every poll; keeps it open
 function silPopup(c){
-  const causeTxt=silCauseText(c.cause);
-  let h='<b>'+cellHtml(c.cell,c.place)+'</b> — '+causeTxt+'<br>';
-  h+=t('sil_stats').replace('{s}',c.silent).replace('{b}',c.baseline)+' ('+Math.round(c.ratio*100)+'%)<br>';
+  let h='<b>'+cellHtml(c.cell,c.place)+'</b><div class="sil-why">'+esc(whyTxt(c))+'</div>';
+  if(c.sites&&c.baseline_sites){
+    h+=t('j_ops').replace('{s}',c.sites).replace('{b}',c.baseline_sites)
+      +(c.silent>c.sites?' ('+t('j_dev').replace('{n}',c.silent)+')':'')+'<br>';
+    if(c.sites_on_air)h+=t('j_onair').replace('{n}',c.sites_on_air)+'<br>';
+  }else h+=t('sil_stats').replace('{s}',c.silent).replace('{b}',c.baseline)+' ('+Math.round(c.ratio*100)+'%)<br>';
   if(c.since)h+=t('sil_since')+' '+fmtAgoLong(Math.max(0,Math.floor(Date.now()/1000-c.since)))+'<br>';
   // When they stopped, as facts (F-2026-10-05-03): how spread the last packets
   // are, how many went with the first, and who has come back. A wide spread is
@@ -2626,6 +2679,8 @@ function silPopup(c){
       +'</span><br>';
     if(sp>=1800)h+='<span class="sil-chronic">'+esc(t('sil_backup'))+'</span><br>';
   }
+  h+='<span class="j-dim">'+t('j_limit')+'</span>';
+  h+='<details class="sil-more"'+(silMore?' open':'')+' ontoggle="silMore=this.open"><summary>'+t('j_detail')+'</summary>';
   // The number that decides whether this cell is an event or a description of
   // itself. Three cells read by outside models were alerting in every snapshot
   // they had, and every reading called them an artefact rather than an
@@ -2664,6 +2719,8 @@ function silPopup(c){
     +'</span><br>';
   // Object packets put an arbitrary transmitted name where a callsign goes.
   h+='<span style="opacity:.7;font-size:11px">'+esc(c.silent_calls.join(', '))+'</span>';
+  if(c.ai_note)h+='<br><span style="color:#8ff0a4;font-size:11px">AI: '+esc(c.ai_note)+'</span>';
+  h+='</details>';
   if(c.quakes)for(const q of c.quakes){
     // The time offset is the field that decides whether a quake is a cause or
     // a coincidence, and it was the one field missing here: an operator saw
@@ -2675,8 +2732,8 @@ function silPopup(c){
       const d=Math.round(c.since-q.ts);
       when=' · '+t(d>=0?'sil_q_before':'sil_q_after').replace('{t}',fmtAgoLong(Math.abs(d)));
     }
-    h+='<br><span class="sil-quake">🌍 M'+q.mag+' · '+q.dist_km+' km'+when
-      +(q.place?' · '+esc(q.place):'')+'</span>';
+    h+='<span class="sil-quake">🌍 M'+q.mag+' · '+q.dist_km+' km'+when
+      +(q.place?' · '+esc(q.place):'')+'</span><br>';
   }
   // NWS warnings filed under this square around the silence (F-2026-11-01-02):
   // the offset again decides, and the tooltip says what the match is worth.
@@ -2686,10 +2743,9 @@ function silPopup(c){
       const d=Math.round(c.since-z.ts);
       when=' · '+t(d>=0?'sil_q_before':'sil_q_after').replace('{t}',fmtAgoLong(Math.abs(d)));
     }
-    h+='<br><span class="sil-quake" title="'+escA(t('sil_hz_tip'))+'">⛈ NWS '
-      +esc(z.product||'?')+' · '+esc(z.callsign)+when+'</span>';
+    h+='<span class="sil-quake" title="'+escA(t('sil_hz_tip'))+'">⛈ NWS '
+      +esc(z.product||'?')+' · '+esc(z.callsign)+when+'</span><br>';
   }
-  if(c.ai_note)h+='<br><span style="color:#8ff0a4;font-size:11px">AI: '+esc(c.ai_note)+'</span>';
   h+='<div class="sil-ev"><a onclick="silEvidence(\''+c.cell+'\',0,this)">⬇ '+t('sil_dl')
     +'</a><a onclick="silEvidence(\''+c.cell+'\',1,this)">📋 '+t('sil_cp')+'</a></div>';
   return h;
@@ -3058,7 +3114,12 @@ function sumToggle(cls,sumId,key){
   const s=$(sumId);
   if(s&&s.textContent)s.textContent=s.textContent.slice(0,-1)+(on?'▴':'▾');
 }
-function alSumToggle(){sumToggle('al-open','alert-sum','aprs.al')}
+function alSumToggle(){
+  // In its column the journal is part of the map tab: from another tab, go
+  if(document.body.classList.contains('j-side')&&activeTab!=='map'){
+    switchTab('map');if(document.body.classList.contains('al-open'))return}
+  sumToggle('al-open','alert-sum','aprs.al');
+}
 function msSumToggle(){sumToggle('ms-open','miss-sum','aprs.ms')}
 // The label carries data-i so applyLang keeps owning it; only the arrow and
 // the state are this function's business.
@@ -3078,8 +3139,11 @@ function restoreTab(){
   switchTab(tab);
 }
 function restorePanelState(){
+  jPlace();
+  const wide=jWide();
   try{
-    if(localStorage.getItem('aprs.al')==='1')document.body.classList.add('al-open');
+    const al=localStorage.getItem('aprs.al');
+    if(al==='1'||(al===null&&wide))document.body.classList.add('al-open');
     if(localStorage.getItem('aprs.ms')==='1')document.body.classList.add('ms-open');
     if(localStorage.getItem('aprs.leg')==='1'){
       document.body.classList.add('leg-open');
@@ -3175,31 +3239,79 @@ document.addEventListener('click',e=>{
   const el=e.target.closest&&e.target.closest('#miss-panel [data-miss], #miss-panel [data-loc]');
   if(el)missGo(el);
 });
-function renderAlerts(cells){
+const jClock=ts=>fmtClock(ts).replace(/(\d\d:\d\d):\d\d/,'$1');
+let jData=null,jAt=0,jCells=[],jMeta=null;
+function jWide(){return window.matchMedia('(min-width:'+(document.body.classList.contains('public')?1000:1300)+'px)').matches}
+// One panel, two homes: a column of the map where there is room, a list above
+// it where there is not.
+function jPlace(){
+  const p=$('alert-panel'),side=jWide();
+  document.body.classList.toggle('j-side',side);
+  if(side){if(p.parentElement.id!=='map-view')$('map-view').appendChild(p)}
+  else if(p.parentElement.id==='map-view')$('miss-panel').before(p);
+}
+window.addEventListener('resize',jPlace);
+async function jFetch(){
+  if(Date.now()-jAt<60000)return;
+  jAt=Date.now();
+  jData=await api('GET','/api/silence/journal');
+  if(tlLive&&jMeta)renderAlerts(jCells,jMeta);
+}
+function jStrip(a){
+  return'<div class="j-strip" role="img" aria-label="'+escA(t('j_strip'))+'" title="'+escA(t('j_strip'))+'">'
+    +a.map(v=>v===null?'<i class="none"></i>':'<i style="height:'+Math.round(v*100)+'%"></i>').join('')+'</div>';
+}
+function jRow(ico,col,html,go){
+  const d=document.createElement('button');
+  d.type='button';d.className='alert-row';d.title=t('al_go');
+  // Above the map it would cover what the tap leads to
+  d.onclick=()=>{if(!document.body.classList.contains('j-side'))document.body.classList.remove('al-open');go()};
+  d.innerHTML='<span class="j-ico" aria-hidden="true" style="color:'+col+'">'+ico+'</span><span class="j-body">'+html+'</span>';
+  return d;
+}
+function renderAlerts(cells,meta){
+  jCells=cells;jMeta=meta||null;
   const on=cells.filter(c=>c.alert);
-  const p=$('alert-panel');
-  const s=$('alert-sum');
-  if(!on.length){p.hidden=true;p.innerHTML='';s.hidden=true;return}
+  const p=$('alert-panel'),s=$('alert-sum'),top=p.scrollTop;
   const nm=on.filter(c=>c.place).map(c=>c.place[0]).slice(0,3);
-  s.textContent='🔴 '+t(on.length===1?'al_sum_one':'al_sum').replace('{n}',on.length)
-    +(nm.length?': '+nm.join(', ')+(on.length>nm.length?' +'+(on.length-nm.length):''):'')+(document.body.classList.contains('al-open')?' ▴':' ▾');
+  s.classList.toggle('calm',!on.some(c=>!rdOf(c)||c.reading==='many'));
+  s.textContent=(on.length?t(on.length===1?'al_sum_one':'al_sum').replace('{n}',on.length)
+      +(nm.length?': '+nm.join(', ')+(on.length>nm.length?' +'+(on.length-nm.length):''):''):t('j_none'))
+    +(document.body.classList.contains('al-open')?' ▴':' ▾');
   s.hidden=false;
-  p.innerHTML='';
+  const old=meta&&meta.read_at&&Date.now()/1000-meta.read_at>900;
+  let when='';
+  if(!meta)when=t('j_hist').replace('{t}',$('tl-label').textContent);
+  else if(meta.read_at)when=t(old?'j_stale':'j_read').replace('{t}',jClock(meta.read_at));
+  p.innerHTML='<div class="j-head"><b>'+t('j_title')+'</b><span class="j-dim'+(old?' j-stale':'')+'">'+esc(when)+'</span></div>'
+    +'<div class="j-dim j-limit">'+t('j_limit')+'</div>';
+  // The readings that say most about an area first, then the longest-running
+  const rank=['many','spread','few','net','gate','igate'];
+  on.sort((a,b)=>rank.indexOf(a.reading)-rank.indexOf(b.reading)||(a.since||0)-(b.since||0)||(a.cell<b.cell?-1:1));
+  if(!on.length)p.insertAdjacentHTML('beforeend','<div class="j-sec">'+t('j_none')+'</div>');
   for(const c of on){
-    // Same split as the map: the two gate causes no longer share a colour.
-    const gcls=c.cause==='igate'?' ig':c.cause==='shared_gate'?' sg':'';
-    const d=document.createElement('div');
-    d.className='alert-row';
-    d.title=t('al_go');
-    d.onclick=()=>cellGo(c);
-    let h='<span class="alert-cell'+gcls+'">'+cellHtml(c.cell,c.place)+'</span>'+
-      '<span class="alert-txt">'+t('sil_stats').replace('{s}',c.silent).replace('{b}',c.baseline)+
-      ' &middot; '+silCauseText(c.cause)+'</span>';
-    if(c.ai_note)h+='<span class="alert-ai">'+esc(c.ai_note)+'</span>';
-    d.innerHTML=h;
-    p.appendChild(d);
+    const k=rdOf(c)||['◆','#e01b24'];
+    const facts=[c.sites&&c.baseline_sites
+      ?t('j_ops').replace('{s}',c.sites).replace('{b}',c.baseline_sites)
+      :t('sil_stats').replace('{s}',c.silent).replace('{b}',c.baseline)];
+    if(meta&&c.since)facts.push(fmtAgoLong(Math.max(0,Math.floor(Date.now()/1000-c.since))));
+    if(c.sites_on_air)facts.push(t('j_onair').replace('{n}',c.sites_on_air));
+    const strip=meta&&jData&&jData.strips&&jData.strips[c.cell];
+    p.appendChild(jRow(k[0],k[1],'<span class="alert-cell">'+cellHtml(c.cell,c.place)+'</span>'
+      +'<div class="j-why">'+esc(whyTxt(c))+'</div><div class="j-dim">'+esc(facts.join(' · '))+'</div>'
+      +(strip?'<div style="color:'+k[1]+'">'+jStrip(strip)+'</div>':''),()=>cellGo(c)));
   }
-  p.hidden=false;
+  const ended=(meta&&jData&&jData.ended||[]).filter(e=>!on.some(c=>c.cell===e.cell));
+  if(ended.length){
+    p.insertAdjacentHTML('beforeend','<div class="j-sec">'+t('j_ended')+'</div>');
+    for(const e of ended.slice(0,6))
+      p.appendChild(jRow(e.back*2>=e.n?'↗':'·',e.back*2>=e.n?'#2e9d5f':'#8a8a8a','<span class="alert-cell">'+cellHtml(e.cell,e.place)+'</span><div class="j-dim">'
+        +esc(t('j_ended_row').replace('{a}',jClock(e.start)).replace('{b}',jClock(e.end)).replace('{k}',e.back).replace('{n}',e.n))+'</div>',
+        ()=>{if(activeTab!=='map')switchTab('map');mapLocGo(e.cell)}));
+    const more=(jData.ended_total||0)-Math.min(6,ended.length);
+    if(more>0)p.insertAdjacentHTML('beforeend','<div class="j-dim" style="padding:6px 14px 12px">'+t('j_more').replace('{n}',more)+'</div>');
+  }
+  p.hidden=false;p.scrollTop=top;
 }
 // F-35. An empty cell list used to be the only thing this page was told, and it
 // drew the only conclusion available: nothing anywhere is silent. When the
@@ -3290,7 +3402,7 @@ function renderQuakeWatch(list){
 }
 function renderSilence(cells,meta){
   renderDeaf(meta);
-  renderAlerts(cells);
+  renderAlerts(cells,meta);
   renderQuakeWatch((meta&&meta.quake_watch)||[]);
   if(!map)return;
   const seen={};
@@ -3315,7 +3427,8 @@ function renderSilence(cells,meta){
     // backbone keeps a colour of its own even while demoted: "we never had a
     // local witness" is a different statement from "this is long-standing",
     // and the operator should be able to tell them apart at a glance.
-    const color=c.cause==='backbone'?'#9141ac'
+    const color=!dim&&rdOf(c)?rdOf(c)[1]
+               :c.cause==='backbone'?'#9141ac'
                :dim?'#77767b'
                :c.cause==='igate'?'#f5c211'
                :c.cause==='shared_gate'?'#ff7800':'#e01b24';
@@ -3340,6 +3453,18 @@ function renderSilence(cells,meta){
   for(const cell in silRects){
     if(!seen[cell]){map.removeLayer(silRects[cell]);delete silRects[cell]}
   }
+  // A square is a few pixels on a world view: the sign makes an alert findable
+  const want={};
+  for(const c of cells){
+    const k=c.alert&&c.bounds&&rdOf(c);
+    if(!k)continue;
+    const key=c.reading+c.cell;want[key]=1;
+    if(!silMarks[key])silMarks[key]=L.marker([(c.bounds[0][0]+c.bounds[1][0])/2,(c.bounds[0][1]+c.bounds[1][1])/2],
+      {title:c.place?c.place[0]+' · '+c.cell:c.cell,zIndexOffset:500,icon:L.divIcon({className:'',iconSize:[24,24],
+        html:'<div class="j-mark" style="width:24px;height:24px;box-sizing:border-box;color:'+k[1]+'">'+k[0]+'</div>'})})
+      .on('click',()=>{const q=silRects[c.cell];if(q)q.openPopup()}).addTo(map);
+  }
+  for(const key in silMarks)if(!want[key]){map.removeLayer(silMarks[key]);delete silMarks[key]}
 }
 // ── RF propagation layer: anomalous links as great-circle lines ──
 // A line = one packet that really travelled that far on RF (qAR/qAO, no

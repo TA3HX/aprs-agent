@@ -10,6 +10,22 @@ what merely under-informs them.**
 **Due 2027-01-13:** compare the silence rule on trial with the live one and
 decide (F-2026-12-30-02).
 
+**From the outside review of 2026-12-31**, each tried against the code or the
+live server (F-2026-12-31-01):
+
+- *With the decision on 2027-01-13, not before - each changes which squares
+  alert, and the trial is compared with the rule as it is:* an operator with
+  another device on the air counts as silent; the "unusual here" test reads
+  only the first twenty names of a square; a second, 5 h window for stops
+  spread by backup power, on trial only.
+- *After it, by measurement first:* where the time of a `bbox` request goes;
+  at which step a long path is dropped; how much of the 15 min wait after a
+  restart the propagation watch needs (it clears an opening when it holds no
+  links yet, so the wait cannot simply be cut).
+- *Open, needs its terms read:* a power company's public fault list as an
+  outside label for the trial.
+- *Not now:* splitting the three large files; a CSP (inline handlers first).
+
 ---
 
 ## WHERE THIS STANDS — 2026-09-29
