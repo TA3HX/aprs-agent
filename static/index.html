@@ -280,6 +280,8 @@ body.j-side.al-open .map-hint{left:330px}
 .alert-cell{font-weight:600}
 .flag{width:20px;height:15px;object-fit:cover;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.18);vertical-align:-2px;margin-right:6px}
 .s-cc{width:26px}.s-cc .flag{margin:0}
+.msg-cc{color:var(--fg2);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg-ln{color:var(--dim);font-size:11px;letter-spacing:.04em}
 .cell-code{font-size:.85em;font-weight:400;opacity:.7;font-family:Consolas,monospace}
 .alert-ai{color:#8ff0a4}
 /* Stations still off the air after an alert — triage order, longest first */
@@ -522,6 +524,7 @@ body.public .sb-toggle{display:none!important}
   #msg-tbl td.m-from,#msg-tbl td.m-to{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0}
   #msg-tbl td.m-from::after{content:" \2192";color:var(--dim);font-weight:400}
   #msg-tbl td.m-chan{margin-left:auto}
+  #msg-tbl td.m-cc,#msg-tbl td.m-lang:empty{display:none}   /* the flag by the sender says it */
   #msg-tbl td.m-text{flex-basis:100%;white-space:normal;overflow-wrap:anywhere;font-size:13px;line-height:1.35;color:var(--fg)}
   /* The public header was 143 px of an 812 px screen: the subtitle wrapped
      to two lines and pushed the action buttons onto a row of their own.
@@ -1022,8 +1025,10 @@ body.public .sb-toggle{display:none!important}
             <th data-i="msg_h_time" style="width:70px" title="24h, local device time">Time</th>
             <th style="width:40px"></th>
             <th data-i="msg_h_from" style="width:100px">From</th>
+            <th data-i="msg_h_cc" style="width:130px">Licence</th>
             <th data-i="msg_h_to" style="width:100px">To</th>
             <th data-i="msg_h_chan" style="width:80px">Channel</th>
+            <th data-i="msg_h_lang" data-i-t="msg_lang_t" style="width:50px">Lang.</th>
             <th data-i="msg_h_text">Message</th>
           </tr>
         </thead>
@@ -1330,6 +1335,7 @@ const S={en:{
   tl_live:"Live",tz_local:"local",
   own_station:"your station",
   tab_msg:"Messages",
+  msg_h_cc:"Licence",msg_h_lang:"Lang.",msg_lang_t:"Guessed in your browser from the words; blank when it cannot be told",msg_lang_id:"Indonesian / Malay",
   msg_h_time:"Time",msg_h_from:"From",msg_h_to:"To",msg_h_chan:"Channel",msg_h_text:"Message",
   msg_empty:"No APRS messages yet — they appear here as they are heard or sent.",
   stop_failed:"Stop did not take — see the log above",start_refused:"Start refused — an agent is still running",msg_all:"All",msg_rx:"Received",msg_tx:"Sent",msg_search:"Search…",msg_cs_unknown:"Not in the station registry - no position known",ms_ph:"Callsign or locator: TA3HX*, KM38",ms_short:"At least three letters or digits, * for any",ms_none:"No station found",ms_nopos:"no position",leg_window:"Badges: stations heard in the last 24 h · Close up: every station heard, fainter the longer it has been silent (1-10 days half, older faint)",ms_unreadable:"position unreadable",stack_title:"{n} stations on this one point",ms_more:"{n} found, newest {k} shown",ms_loc:"locator - go to square",al_go:"Show on the map",msg_live:"Live feed",msg_kept:"Kept (30 days)",msg_ai:"DMWGPT (30 days)",msg_trunc:"newest {n} shown, search to narrow",msg_older:"Loaded back to {d}. Load older messages",msg_fanout:"copied to {n} stations",msg_noans:"acked · no reply",msg_noans_signoff:"A sign-off on its own (73, tnx, QRT): the gateway acknowledged it and does not answer, on purpose",msg_noans_auto:"An automatic reply: the gateway acknowledged it and does not answer, on purpose, so two machines cannot keep answering each other",msg_svc:"DMW services (30 days)",msg_pubnote:"APRS and DMWGPT messages. E-mail addresses and phone numbers are masked; stations that sent NOLOOKUP and the e-mail/Telegram bridges are not shown.",msg_bridges:"Bridge events",brg_note:"Person-to-person bridges: what was carried and what was refused, per UTC day. Recent refusals are kept in memory only, until restart.",brg_h_event:"Event",brg_h_today:"Today",brg_h_30:"30 days",brg_recent:"Recent refusals",brg_h_who:"Who",brg_empty:"No bridge events yet.",
@@ -1507,6 +1513,7 @@ const S={en:{
   tl_live:"Canlı",tz_local:"yerel",
   own_station:"kendi istasyonun",
   tab_msg:"Mesajlar",
+  msg_h_cc:"Lisans",msg_h_lang:"Dil",msg_lang_t:"Kelimelerden, tarayıcında tahmin edilir; anlaşılmazsa boş kalır",msg_lang_id:"Endonezce / Malayca",
   msg_h_time:"Saat",msg_h_from:"Gönderen",msg_h_to:"Alıcı",msg_h_chan:"Kanal",msg_h_text:"Mesaj",
   msg_empty:"Henüz APRS mesajı yok — duyulan ve gönderilen mesajlar burada görünür.",
   stop_failed:"Durdurma gerçekleşmedi — yukarıdaki loga bakın",start_refused:"Başlatma reddedildi — bir ajan hâlâ çalışıyor",msg_all:"Tümü",msg_rx:"Alınan",msg_tx:"Gönderilen",msg_search:"Ara…",msg_cs_unknown:"İstasyon kaydında yok - konumu bilinmiyor",ms_ph:"Çağrı işareti veya locator: TA3HX*, KM38",ms_short:"En az üç harf veya rakam, * herhangi",ms_none:"İstasyon bulunamadı",ms_nopos:"konum yok",leg_window:"Rozetler: son 24 saatte duyulan istasyonlar · Yakında: duyulan her istasyon; ne kadar uzun sustuysa o kadar soluk (1-10 gün yarı, daha eskisi soluk)",ms_unreadable:"konum okunamadı",stack_title:"Bu tek noktada {n} istasyon",ms_more:"{n} bulundu, en yeni {k} gösteriliyor",ms_loc:"locator - kareye git",al_go:"Haritada göster",msg_live:"Canlı akış",msg_kept:"Saklanan (30 gün)",msg_ai:"DMWGPT (30 gün)",msg_trunc:"en yeni {n} gösteriliyor, daraltmak için arayın",msg_older:"{d} tarihine kadar yüklendi. Daha eski mesajları yükle",msg_fanout:"{n} istasyona kopyalandı",msg_noans:"ack'lendi · cevapsız",msg_noans_signoff:"Tek başına vedalaşma (73, tnx, QRT): ağ geçidi alındı onayı (ack) gönderdi, kasıtlı olarak cevap vermez",msg_noans_auto:"Otomatik yanıt: ağ geçidi alındı onayı (ack) gönderdi, iki makine birbirine cevap verip durmasın diye kasıtlı olarak cevap vermez",msg_svc:"DMW servisleri (30 gün)",msg_pubnote:"APRS ve DMWGPT mesajları. E-posta adresleri ve telefon numaraları maskelenir; NOLOOKUP gönderen istasyonlar ve e-posta/Telegram köprüleri gösterilmez.",msg_bridges:"Köprü olayları",brg_note:"Kişiden kişiye köprüler: iletilen ve reddedilen, UTC günü başına. Son retler yalnızca bellekte tutulur, yeniden başlatınca silinir.",brg_h_event:"Olay",brg_h_today:"Bugün",brg_h_30:"30 gün",brg_recent:"Son retler",brg_h_who:"Kim",brg_empty:"Henüz köprü olayı yok.",
@@ -1561,6 +1568,7 @@ function applyLang(){
     document.title=lang==='tr'?titleEn.replace('Live APRS map – regional silence and propagation openings','Canlı APRS haritası – bölgesel sessizlik ve propagasyon açılımları'):titleEn;
   }
   document.querySelectorAll('[data-i]').forEach(el=>{const k=el.getAttribute('data-i');const v=t(k);if(el.tagName==='INPUT')el.placeholder=v;else el.textContent=v});
+  document.querySelectorAll('[data-i-t]').forEach(el=>{el.title=t(el.getAttribute('data-i-t'))});
   // <select data-i-opt="prefix"> — each <option> translated as prefix_<value>
   // (empty value → prefix_all). Was declared but never wired up: the
   // Stations tab's Type/Status filters stayed in English under TR.
@@ -2515,6 +2523,50 @@ async function fetchBridges(){
   $('brg-empty').hidden=names.length>0;
   $('msg-cnt').textContent=Object.values(today).reduce((a,b)=>a+b,0);
 }
+// Language of a message, guessed here in the browser from its script and a few
+// everyday words; the text goes nowhere. Weight 2 words settle it alone, two
+// weight 1 words are needed otherwise. Shorthand (CQ, 73, commands) and ties
+// stay blank: a wrong language is worse than none.
+const LANG_WORDS={
+  tr:['merhaba selam selamlar gunaydin tesekkurler tesekkur ederim deneme mesaj mesaji aksamlar geceler nasilsiniz nasilsin tamam kaydiniz alinmistir hayirli bayramlar yilbasi seneler yillar deprem bekliyor ediyorum degil lutfen herkese sevgiler saygilar gorusmek kolay gelsin cagri telsiz',
+      've bir bu icin var yok iyi cok ile ben sen abi hocam gun evet hayir nerede simdi sonra yeni mutlu calisiyor geldi aldim oldu sira katilim istasyon'],
+  en:['hello thanks thank hope everyone great having signal greetings merry christmas morning afternoon evening',
+      'the and is are you your from have has with this that for not we my good happy going will was all here please back out what how test working check checking new year day see be on in to at of weather net say bye left now send received try again within report no'],
+  es:['gracias saludos hola buenos buenas dias tardes noches navidad feliz mensaje prueba abrazo',
+      'el los las una que por para con desde muy esta del todos estoy bien'],
+  pt:['obrigado obrigada saudacoes boa noite tarde bom natal abraco voce mensagem teste',
+      'uma nao em do da dos com por para todos esta feliz ano desde muito'],
+  id:['selamat pagi siang sore malam terima kasih saya tidak dengan adalah jiran mohon semua kabar salam beberapa',
+      'dan di ini itu yang untuk dari ada hari anda sudah juga cuaca apa'],
+  de:['danke gruss grusse guten weihnachten allen frohe schone',
+      'hallo der die das und ist ein eine ich nicht mit von aus auf fur wir auch bin im'],
+  fr:['bonjour merci bonsoir salut joyeux noel bonne journee annee',
+      'les des une est et pour avec sur je vous pas dans tous du'],
+  it:['ciao grazie buongiorno buonasera auguri saluti buon natale prova',
+      'il gli una che per con sono non della anche tutti di da'],
+  pl:['dzien dobry pozdrawiam pozdrowienia czesc dziekuje swiat wesolych',
+      'jest nie na sie tak dla od do jak'],
+  nl:['goedemorgen goedemiddag goedenavond groeten bedankt prettige',
+      'het een van ik niet met voor en op is dat'],
+};
+const LANG_SCRIPT=[[/[\u3040-\u30ff]/,'ja'],[/[\uac00-\ud7af]/,'ko'],[/[\u4e00-\u9fff]/,'zh'],[/[\u0e00-\u0e7f]/,'th'],[/[\u0370-\u03ff]{3}/,'el'],[/[іїєґ]/i,'uk'],[/[\u0400-\u04ff]{3}/,'ru']];
+let langIdx=null;
+function msgLang(text){
+  const s=String(text||'');
+  for(const[re,l]of LANG_SCRIPT)if(re.test(s))return l;
+  if(!langIdx){langIdx=new Map();
+    for(const l in LANG_WORDS)LANG_WORDS[l].forEach((ws,i)=>{for(const w of ws.split(' ')){if(!langIdx.has(w))langIdx.set(w,[]);langIdx.get(w).push([l,2-i])}})}
+  const sum={};
+  const words=new Set(s.replace(/https?:\/\/\S+/g,' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/ß/g,'ss').split(/[^a-z]+/));
+  for(const w of words)for(const[l,n]of langIdx.get(w)||[])sum[l]=(sum[l]||0)+n;
+  const top=Object.entries(sum).sort((a,b)=>b[1]-a[1]);
+  return top.length&&top[0][1]>=2&&(!top[1]||top[0][1]>top[1][1])?top[0][0]:'';
+}
+// Indonesian and Malay share too much to tell apart in a line of 67 characters
+function langName(l){
+  if(l==='id')return t('msg_lang_id');
+  try{return new Intl.DisplayNames([lang],{type:'language'}).of(l)||l}catch(e){return l}
+}
 function renderMsgs(){
   if(msgSrc()==='bridges')return     // its own view, refreshed on open, not per message
   const fdir=$('msg-fdir').value;
@@ -2547,14 +2599,17 @@ function renderMsgs(){
     // Acked and left unanswered on purpose: a sign-off or an automatic reply
     // (F-2026-11-25-01). Without this the row reads as a missed message.
     const noans=m.noans?' <span class="m-noans" title="'+escA(t(m.noans==='auto'?'msg_noans_auto':'msg_noans_signoff'))+'">'+esc(t('msg_noans'))+'</span>':'';
+    const cc=callCC(m.from),ln=msgLang(m.text);
     // Each cell names its role: on a phone the row becomes a two-line block
     // (check_msg_phone)
     tr.innerHTML='<td class="m-time" style="color:var(--dim)">'+fmtClock(m.ts)+'</td>'+
       '<td class="m-dir">'+arrow+'</td>'+
-      '<td class="m-from" style="color:'+(isTx?'var(--dim)':'var(--accent2)')+'">'+msgCs(m.from)+'</td>'+
-      '<td class="m-to" style="color:'+(isTx?'var(--accent2)':'var(--dim)')+'">'+msgCs(m.to)+
+      '<td class="m-from" style="color:'+(isTx?'var(--dim)':'var(--accent2)')+'">'+callFlag(m.from)+msgCs(m.from)+'</td>'+
+      '<td class="m-cc msg-cc">'+esc(cc?regName(cc):'')+'</td>'+
+      '<td class="m-to" style="color:'+(isTx?'var(--accent2)':'var(--dim)')+'">'+callFlag(m.to)+msgCs(m.to)+
         (m.fanout>1?' <span style="color:var(--dim);font-size:10px" title="'+escA(t('msg_fanout').replace('{n}',m.fanout))+'">+'+(m.fanout-1)+'</span>':'')+'</td>'+
       '<td class="m-chan">'+chan+'</td>'+
+      '<td class="m-lang msg-ln"'+(ln?' title="'+escA(langName(ln))+'"':'')+'>'+(ln==='id'?'ID/MS':ln.toUpperCase())+'</td>'+
       '<td class="m-text" style="white-space:normal;max-width:none" title="'+escA(m.text)+'">'+bln+esc(m.text)+noans+'</td>';
     b.appendChild(tr);
   }
@@ -2696,7 +2751,7 @@ function flagImg(cc,tip){
 }
 // The country that issued the licence, not where the station is.
 let ccTable=null;
-fetch('/call_country.json').then(r=>r.ok?r.json():null).then(j=>{ccTable=j}).catch(quiet);
+fetch('/call_country.json').then(r=>r.ok?r.json():null).then(j=>{ccTable=j;if(!$('msg-view').hidden)renderMsgs()}).catch(quiet);
 function callCC(cs){
   const b=String(cs||'').toUpperCase().split('-')[0];
   if(!ccTable||!/^[A-Z0-9]{1,2}[0-9][A-Z]{1,4}$/.test(b))return'';

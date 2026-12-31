@@ -1041,9 +1041,17 @@ if(t==="dark"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.c
       listeler: saat, yön, gönderen, alıcı, metin ve mesajın ait olduğu köprü
       (AI / Telegram / WhatsApp / E-posta / …). Giden mesajlar gönderim
       döngüsünden yakalanır, çünkü APRS-IS kendi trafiğinizi size geri
-      göstermez. Son 400 mesajlık kayan bir tampon tutulur; ack/telemetri
-      trafiği otomatik filtrelenir. <strong>Sadece admin panelde görünür</strong> — Herkese
-      Açık İzleme Sayfası'nda bulunmaz (özel köprü içeriklerini korumak için).
+      göstermez. Canlı akış son 400 mesajı gösterir; saklanan görünümler
+      son 30 günü. Ack/telemetri trafiği otomatik filtrelenir. Herkese Açık İzleme
+      Sayfası yalnız APRS ve DMWGPT mesajlarını gösterir: e-posta adresleri ve telefon
+      numaraları maskelenir, NOLOOKUP gönderen istasyonlar ve e-posta/Telegram köprüleri
+      yer almaz.
+    </p>
+    <p>
+      Çağrı işaretinin yanındaki bayrak ve <strong>Lisans</strong> sütunu işareti veren
+      ülkedir, istasyonun bulunduğu yer değil. <strong>Dil</strong> sütunu mesajdaki
+      kelimelerden tarayıcınızda tahmin edilir, metin hiçbir yere gönderilmez. Komutlar,
+      kısaltmalar ve anlaşılmayan metinler boş kalır.
     </p>
   </div>
 
@@ -2116,9 +2124,17 @@ if(t==="dark"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.c
       panel — time, direction, from, to, text, and which bridge it belongs
       to (AI / Telegram / WhatsApp / Email / …). Outgoing messages are
       captured from the send loop, since APRS-IS never echoes your own
-      traffic back to you. A rolling buffer of the last 400 messages is
-      kept; ack/telemetry chatter is filtered out automatically. <strong>Admin
-      only</strong> — not exposed on the Public View, to keep bridge content private.
+      traffic back to you. The live feed shows the last 400 messages; the
+      kept views show the last 30 days. Ack/telemetry chatter is filtered out
+      automatically. The Public View shows APRS and DMWGPT messages only: e-mail
+      addresses and phone numbers are masked, and stations that sent NOLOOKUP and
+      the e-mail/Telegram bridges are left out.
+    </p>
+    <p>
+      The flag beside a callsign and the <strong>Licence</strong> column are the country
+      that issued it, not where the station is. The <strong>Lang.</strong> column is
+      guessed from the words of the message in your browser; the text is sent nowhere.
+      Commands, shorthand and text that cannot be told stay blank.
     </p>
   </div>
 
