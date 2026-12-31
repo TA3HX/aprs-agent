@@ -10675,3 +10675,26 @@ lines. The loss needs a stalled loop (F-2026-12-11-03) and did not occur.
 
 The twenty-name limit is real: 1,577 of 26,919 stored rows (5.9 %), in 23
 squares, held more than twenty silent stations.
+
+## F-2026-12-31-02 — two retention periods, and a view shorter than its label
+
+Station records and server logs were kept 30 days, messages and silence,
+propagation and hazard history 14, and the texts said so side by side. The
+Messages view was labelled "14 days" and read the newest 20,000 rows: 26,992
+were stored, 1,930 a day, so it reached back about ten.
+
+**Changed in v3.4.2.** One period, 30 days, for messages, history and the
+visit records. Kept shorter on purpose: the movement track (24 h), database
+backups (7 days), and the callsigns in the silence trial (14 days, unchanged
+until the trial is read on 2027-01-13). The view says how far back it is
+loaded and loads older rows on request. The row cap is 150,000 (was 60,000).
+
+**The store is an input to the alert rule.** "Always like this" and "unusual
+here" read every stored row, so a longer store would have moved which squares
+alert, and the trial's comparison with it. Both now read the last fourteen
+days whatever is kept. Check: `check_retention`, seen failing on v3.4.1.
+
+**The counters beside the messages.** What DMWGPT received and sent was hidden
+from visitors as an operator's figure; the messages have been public since
+v3.3.43. The two counters now are too, named for what they count. The error
+counter tallies log lines and stays with the operator.

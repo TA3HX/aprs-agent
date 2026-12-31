@@ -164,7 +164,7 @@ con = sqlite3.connect(t.path)
 left = con.execute("SELECT calls FROM hits").fetchall()
 con.close()
 check(left == [("",)], "callsigns leave after 14 days, the counts stay")
-check(st.CALLS_KEPT_S == sdb.StationDB._HISTORY_RETENTION_S
+check(st.CALLS_KEPT_S <= sdb.StationDB._HISTORY_RETENTION_S
       and (st.KEEP + st.DAY) * st.STEP_S <= st.CALLS_KEPT_S,
       "nothing per operator is kept longer than the silence history")
 

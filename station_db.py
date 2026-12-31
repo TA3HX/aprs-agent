@@ -613,7 +613,7 @@ def record_hazards(path: str, rows: list[dict[str, Any]]) -> int:
 # A hard ceiling on stored messages, independent of the time window. The
 # scope filter below is driven by the operator's own station filter, and a
 # filter of "*" with the world feed on would otherwise store 48,000 rows a
-# day — measured on the live feed, 2026-09-01. Fourteen days bounds the age;
+# day — measured on the live feed, 2026-09-01. The retention bounds the age;
 # this bounds the size whatever the filter says.
 #
 # 20,000 until v3.3.44. Measured 2026-12-05 (F-2026-12-05-08): the cap held
@@ -623,7 +623,10 @@ def record_hazards(path: str, rows: list[dict[str, Any]]) -> int:
 # same 20,000 rows are ~2,130, about 1,065 a day: fourteen days is ~15,000.
 # 60,000 leaves room for a bot loop (9,709 rows in a day, F-2026-09-27-01)
 # without the cap deciding the age again. ~80 bytes a row: about 5 MB.
-_MSG_HISTORY_MAX_ROWS = 60000
+#
+# 150,000 since v3.4.2: thirty days are kept, and 2026-12-31 held 26,992 rows
+# for fourteen, 1,930 a day - thirty are ~58,000. About 15 MB.
+_MSG_HISTORY_MAX_ROWS = 150000
 
 # A message copied to many stations - a net's check-in to every member, the
 # same text from the same sender to one recipient after another - is one
@@ -755,7 +758,8 @@ def record_messages(path: str, rows: "list[dict[str, Any]]") -> int:
 def read_messages(path: str, limit: int = 1000,
                   channel: "Optional[str]" = None,
                   services: bool = False,
-                  since: "Optional[int]" = None) -> "list[dict[str, Any]]":
+                  since: "Optional[int]" = None,
+                  before: "Optional[int]" = None) -> "list[dict[str, Any]]":
     """The kept messages, oldest first so the panel can append as it does live.
 
     `channel` reads one channel on its own. Without it the newest rows win,
@@ -769,7 +773,8 @@ def read_messages(path: str, limit: int = 1000,
     labelled whether its bridge is on or not (_build_channel_map).
 
     `since` reads only rows at or after that time, for a view that already
-    holds the rest and asks for what is new.
+    holds the rest and asks for what is new. `before` reads the newest rows
+    up to and including that time, for a view that goes further back.
     """
     try:
         con = _connect(path, readonly=True)
@@ -790,6 +795,9 @@ def read_messages(path: str, limit: int = 1000,
         if since:
             where.append("ts >= ?")
             args.append(int(since))
+        if before:
+            where.append("ts <= ?")
+            args.append(int(before))
         if where:
             sql += "WHERE " + " AND ".join(where) + " "
         sql += "ORDER BY ts DESC LIMIT ?"
@@ -3944,7 +3952,14 @@ class StationDB:
     # Silence history — timeline scrubbing support. Snapshots of the computed
     # cell state are appended periodically so past events can be replayed.
 
-    _HISTORY_RETENTION_S = 14 * 24 * 3600
+    # One period for everything kept about the air: messages, silence,
+    # propagation and hazard history (14 days until v3.4.2), as station
+    # records and server logs. The 24 h movement track is the exception.
+    _HISTORY_RETENTION_S = 30 * 24 * 3600
+    # What the alert rule looks back on is not what is kept: "always like
+    # this" and "unusual here" were measured over fourteen days, and a longer
+    # store must not move which squares alert (F-2026-12-31-02).
+    _JUDGE_WINDOW_S = 14 * 24 * 3600
 
     def record_silence_history(
         self, path: str, ai_notes: Optional[dict[str, str]] = None,
@@ -4085,11 +4100,14 @@ class StationDB:
                 # since the cell first appeared. Runs are shared across cells
                 # — one pass writes the same ts for all of them — so the
                 # distinct timestamps are the run log.
+                cut = int(now) - self._JUDGE_WINDOW_S
                 runs = [int(r[0]) for r in con.execute(
-                    "SELECT DISTINCT ts FROM silence_history ORDER BY ts")]
+                    "SELECT DISTINCT ts FROM silence_history WHERE ts >= ? "
+                    "ORDER BY ts", (cut,))]
                 for cell, n, peak, first_ts in con.execute(
                         "SELECT cell, COUNT(*), MAX(silent), MIN(ts) "
-                        "FROM silence_history GROUP BY cell"):
+                        "FROM silence_history WHERE ts >= ? GROUP BY cell",
+                        (cut,)):
                     first_ts = int(first_ts or 0)
                     since = len(runs) - bisect.bisect_left(runs, first_ts)
                     out[cell] = (max(since, int(n)), int(n),
@@ -4141,7 +4159,8 @@ class StationDB:
                     totals: dict[str, int] = {}
                     for cell, calls in con.execute(
                             "SELECT cell, silent_calls FROM silence_history "
-                            "WHERE cell IN (%s)" % marks, list(cells)):
+                            "WHERE ts >= ? AND cell IN (%s)" % marks,
+                            [int(now) - self._JUDGE_WINDOW_S, *cells]):
                         totals[cell] = totals.get(cell, 0) + 1
                         try:
                             parsed = json.loads(calls or "[]")

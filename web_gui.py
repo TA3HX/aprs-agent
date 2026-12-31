@@ -3436,7 +3436,7 @@ async def public_llms(request: web.Request) -> web.Response:
         "  publicly on APRS. Station records are kept until 30 days after a",
         "  station was last heard, then only its callsign, for the count of",
         "  stations ever tracked; messages and silence, propagation and hazard",
-        "  history for 14 days.",
+        "  history for 30 days.",
         *([f"- A station's page shows its movement in the last {th} hours; older",
            "  points are deleted."] if (th := cfg.get("track_hours", 0)) else []),
         "- Software: APRS-Agent, open source (MIT):"
@@ -5875,9 +5875,9 @@ async def get_prop_history(request: web.Request) -> web.Response:
     return web.json_response({"links": links})
 
 
-# Fourteen days of the kept view in one read: ~15,000 rows after fan-out
-# folding (F-2026-12-05-08). Until v3.3.44 the page asked for 2,000, about
-# 36 hours, under a label that said fourteen days.
+# One read of the kept view, about ten days (1,930 rows a day, 2026-12-31).
+# Until v3.4.2 the page stopped here under a label that said fourteen days;
+# now the answer says `more` and the page asks for the rest with `before`.
 _KEPT_READ_MAX = 20000
 
 
@@ -5921,16 +5921,31 @@ def mark_unanswered(m: dict) -> dict:
     return m
 
 
+def _kept_before(request: web.Request) -> Optional[int]:
+    """`before` of a kept read: the rows up to that time, for "load older"."""
+    try:
+        return int(request.query.get("before") or 0) or None
+    except (TypeError, ValueError):
+        return None
+
+
 async def _read_kept(mgr: "AgentManager", limit: int, channel: Optional[str],
                      services: bool = False,
-                     since: Optional[int] = None) -> list:
+                     since: Optional[int] = None,
+                     before: Optional[int] = None,
+                     info: Optional[dict] = None) -> list:
     """The stored message history plus the batch still waiting for the next
-    persistence tick, oldest first."""
+    persistence tick, oldest first. `info` gets `more`, whether the read was
+    cut by the limit, and `oldest`, the time it reaches back to - both from
+    the rows as stored, before any is left out of the public copy."""
     msgs = await asyncio.get_event_loop().run_in_executor(
         None, station_db_module.read_messages, mgr._sta_db_path, limit,
-        channel, services, since)
+        channel, services, since, before)
+    if info is not None:
+        info["more"] = len(msgs) >= limit
+        info["oldest"] = msgs[0]["ts"] if msgs else 0
     # A row's channel is the label its alias had when it was stored. An alias
-    # dropped since keeps the old label for the rest of the 14 days: `EMAIL`,
+    # dropped since keeps the old label for the rest of the retention: `EMAIL`,
     # the public APRS e-mail service's address, was this install's e-mail
     # alias until 2026-11-29 (F-2026-11-29-01), and its 404 stored rows showed
     # in the DMW services view as this service's traffic (F-2026-12-05-06).
@@ -5963,6 +5978,8 @@ async def _read_kept(mgr: "AgentManager", limit: int, channel: Optional[str],
             continue
         if since and (m.get("ts") or 0) < since:
             continue
+        if before and (m.get("ts") or 0) > before:
+            continue
         if (m.get("ts"), (m.get("from") or "").upper(),
                 (m.get("to") or "").upper(), m.get("text")) not in seen:
             msgs.append(m)
@@ -5982,7 +5999,7 @@ async def get_messages(request: web.Request) -> web.Response:
 
     `?kept=1` serves the stored history instead of the live ring: the
     gateway's own conversation and anything touching the station filter, up to
-    fourteen days. The ring is twelve minutes of world feed and survives no
+    thirty days. The ring is twelve minutes of world feed and survives no
     restart, which is the whole reason the table exists.
     """
     mgr: AgentManager = request.app["manager"]
@@ -5998,8 +6015,10 @@ async def get_messages(request: web.Request) -> web.Response:
         # traffic that buries it in the newest rows
         services = (not channel
                     and request.query.get("services") in ("1", "true", "yes"))
-        msgs = await _read_kept(mgr, limit, channel, services, since)
-        return _json_gz(request, {"msgs": msgs, "kept": True})
+        info: dict = {}
+        msgs = await _read_kept(mgr, limit, channel, services, since,
+                                _kept_before(request), info)
+        return _json_gz(request, {"msgs": msgs, "kept": True, **info})
     return web.json_response({"msgs": list(mgr._messages)})
 
 
@@ -6086,11 +6105,11 @@ def _optout_calls(mgr: "AgentManager") -> frozenset:
     return calls
 
 
-# A visitor opening a kept view reads fourteen days; one read per query
+# A visitor opening a kept view reads up to _KEPT_READ_MAX rows; one read per query
 # shape per 15 s serves all of them. Refreshes ask with `since` and are not
 # cached.
 _PUB_KEPT_TTL = 15.0
-_pub_kept_cache: "dict[tuple, tuple[float, list]]" = {}
+_pub_kept_cache: "dict[tuple, tuple[float, list, dict]]" = {}
 
 
 async def get_public_messages(request: web.Request) -> web.Response:
@@ -6104,20 +6123,23 @@ async def get_public_messages(request: web.Request) -> web.Response:
             {"msgs": public_messages(list(mgr._messages), optout)})
     limit, since = _kept_query(request)
     channel = "AI" if request.query.get("channel") == "AI" else None
-    if since:
-        # a refresh: small, and its key is per visitor - not cached
-        msgs = await _read_kept(mgr, limit, channel, since=since)
+    before = _kept_before(request)
+    info: dict = {}
+    if since or before:
+        # a refresh or a step back: its key is per visitor - not cached
+        msgs = await _read_kept(mgr, limit, channel, since=since,
+                                before=before, info=info)
     else:
         key = (limit, channel)
         now = time.monotonic()
         hit = _pub_kept_cache.get(key)
         if hit and now - hit[0] < _PUB_KEPT_TTL:
-            msgs = hit[1]
+            msgs, info = hit[1], hit[2]
         else:
-            msgs = await _read_kept(mgr, limit, channel)
-            _pub_kept_cache[key] = (now, msgs)
+            msgs = await _read_kept(mgr, limit, channel, info=info)
+            _pub_kept_cache[key] = (now, msgs, info)
     return _json_gz(request, {"msgs": public_messages(msgs, optout),
-                              "kept": True})
+                              "kept": True, **info})
 
 
 @routes.get("/api/silence/range")

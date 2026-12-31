@@ -366,23 +366,23 @@ with tempfile.TemporaryDirectory() as d:
     else:
         ok("an old table's copies are folded once, on first write")
 
-days = sdb._MSG_HISTORY_MAX_ROWS / 1065      # measured rate after folding
-if days < 28:
-    fail("cap", f"the cap holds {days:.0f} days at the measured 1,065 a day; "
-                "a bot loop would take it under fourteen")
+days = sdb._MSG_HISTORY_MAX_ROWS / 1930      # rows a day, 2026-12-31
+if days < 60:
+    fail("cap", f"the cap holds {days:.0f} days at the measured 1,930 a day; "
+                "a bot loop would take it under thirty")
 kmax = getattr(web_gui, "_KEPT_READ_MAX", 0)
 if kmax < 15000:
-    fail("view", f"/api/messages reads at most {kmax} kept rows - not 14 days")
+    fail("view", f"/api/messages reads at most {kmax} kept rows - too few to page by")
 if "kept=1&limit=2000'" in _page or "limit=20000" not in _page:
     fail("view", "the page still asks for the newest 2000 rows")
 elif "&since=" not in _page or "fetchMsgs(true)" not in _page:
-    fail("view", "a refresh reads fourteen days again instead of what is new")
+    fail("view", "a refresh reads everything again instead of what is new")
 elif "MSG_RENDER_MAX" not in _page:
     fail("view", "every one of ~15,000 rows is drawn on each refresh")
 elif not re.search(r"\}else\{[^}]*option\[value=\"ai\"\][^}]*remove\(\)", _page):
     fail("view", "the admin menu still has DMWGPT beside DMW services")
 else:
-    ok(f"the view reads 14 days ({kmax} rows max), refreshes with since, "
+    ok(f"the view reads {kmax} rows at a time, refreshes with since, "
        "draws the newest; admin menu has no separate DMWGPT")
 
 if FAIL:

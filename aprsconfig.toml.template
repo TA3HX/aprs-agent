@@ -86,8 +86,8 @@ public_subtitle = ""
 # Empty = no link shown.
 public_home_url = ""
 # Optional data-contact address. When set, the public page's About box shows
-# what this program keeps (station records for 30 days, messages and history
-# for 14 days, tracks if on, NOLOOKUP) and where to ask for a record to be removed.
+# what this program keeps (station records, messages and history for 30
+# days, tracks if on, NOLOOKUP) and where to ask for a record to be removed.
 # Empty = no data note.
 public_contact_email = ""
 # Optional: the public page's own address, e.g. "https://map.example.org/".

@@ -181,8 +181,9 @@ body.public #status{display:none!important}
 /* Messages are public since v3.3.43: APRS and DMWGPT only, addresses and
    numbers masked server-side; the bridge views stay admin (msg-fsrc init) */
 body:not(.public) #msg-pubnote{display:none!important}
-/* RX/TX/error counters are operator diagnostics — meaningless (and alarming)
-   to a visitor, who has no context for them */
+/* The error counter tallies log lines, which only the operator can read.
+   What DMWGPT received and sent is public since v3.4.2, as the messages
+   themselves have been since v3.3.43. */
 body.public .stat-bar .cell.diag{display:none!important}
 /* Public header — the sidebar carries the identity on the admin view */
 .pub-hdr{display:flex;align-items:center;gap:12px;padding:9px 14px;background:var(--sidebar);border-bottom:1px solid var(--border2);flex-wrap:wrap}
@@ -438,12 +439,15 @@ table.sta tr:hover td{background:rgba(255,255,255,.04);cursor:pointer}
 .stat-bar{display:flex;background:var(--sidebar);box-shadow:inset 0 1px var(--border);min-height:44px}
 .stat-bar .cell{flex:1 1 0;min-width:0;padding:6px 0;text-align:center;border-right:1px solid var(--border2)}
 .stat-bar .cell.diag{flex:.6 1 0}
+.msg-older{display:block;margin:12px auto 18px;padding:9px 16px;min-height:40px;font:inherit;font-size:13px;color:var(--fg);background:var(--card);border:1px solid var(--border);border-radius:4px;cursor:pointer}
+.msg-older[hidden]{display:none}
+.msg-older:disabled{opacity:.5;cursor:default}
 .stat-bar .cell.pk{flex:1.4 1 0}
 .stat-bar .cell:last-child{border-right:none}
 .stat-bar .v{font-size:16px;font-weight:bold;font-family:'Consolas',monospace;white-space:nowrap}
 .stat-bar .l{font-size:10px;color:var(--dim);margin-top:1px}
 .stat-bar .mo-l{display:none}
-/* A visitor's six figures: number and label on one line where they fit */
+/* A visitor's eight figures: number and label on one line where they fit */
 @media(min-width:900px){
   body.public .stat-bar{min-height:28px}
   body.public .stat-bar .cell{display:flex;align-items:baseline;justify-content:center;gap:6px;padding:4px 6px}
@@ -549,10 +553,11 @@ body.public .sb-toggle{display:none!important}
      "heard / registry" — both numbers kept, which is what that split was
      for, and the bar is 4+4 again with its rules lined up. */
   .stat-bar .cell.reg{display:none}
-  /* A visitor's bar is five cells on a phone, and the fifth sat alone on a
-     second row. This run's uptime is the operator's figure; Lifetime is the
-     one a visitor reads. Four cells, one row (AUDIT-2026-10-08 U4). */
+  /* This run's uptime is the operator's figure; Lifetime is the one a
+     visitor reads (AUDIT-2026-10-08 U4). With DMWGPT's two counters that is
+     six cells: three and three, none alone on a row. */
   body.public .stat-bar .cell.up{display:none}
+  body.public .stat-bar .cell{flex-basis:30%!important}
   /* The amber bar ran to 102 px on a phone. One line, tap to read it all
      (U3), as the tab caption does. */
   .deaf-bar:not(.open){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
@@ -998,9 +1003,9 @@ body.public .sb-toggle{display:none!important}
       </select>
       <select class="sta-select" id="msg-fsrc" onchange="fetchMsgs()">
         <option value="live" data-i="msg_live">Live feed</option>
-        <option value="kept" data-i="msg_kept">Kept (14 days)</option>
-        <option value="ai" data-i="msg_ai">DMWGPT (14 days)</option>
-        <option value="svc" data-i="msg_svc">DMW services (14 days)</option>
+        <option value="kept" data-i="msg_kept">Kept (30 days)</option>
+        <option value="ai" data-i="msg_ai">DMWGPT (30 days)</option>
+        <option value="svc" data-i="msg_svc">DMW services (30 days)</option>
         <option value="bridges" data-i="msg_bridges">Bridge events</option>
       </select>
       <input class="sta-search" id="msg-fsearch" placeholder="Search…" data-i="msg_search" oninput="renderMsgs()">
@@ -1022,6 +1027,7 @@ body.public .sb-toggle{display:none!important}
         <tbody id="msg-body"></tbody>
       </table>
       <div class="sta-empty" id="msg-empty" hidden data-i="msg_empty">No APRS messages yet — they appear here as they are heard or sent.</div>
+      <button class="msg-older" id="msg-older" hidden onclick="fetchOlder()"></button>
     </div>
     <div class="sta-table-wrap" id="brg-wrap" hidden>
       <div class="brg-note" data-i="brg_note">Person-to-person bridges: what was carried and what was refused, per UTC day. Recent refusals are kept in memory only, until restart.</div>
@@ -1093,8 +1099,8 @@ body.public .sb-toggle{display:none!important}
     <span class="hl" data-i="heard_label">Last Heard</span>
   </div>
   <div class="stat-bar">
-    <div class="cell diag"><div class="v" id="xRX">0</div><div class="l" data-i="st_rx">Received</div></div>
-    <div class="cell diag"><div class="v" id="xTX">0</div><div class="l" data-i="st_tx">Sent</div></div>
+    <div class="cell gw" data-i-title="st_gw_t"><div class="v" id="xRX">0</div><div class="l" data-i="st_rx">Received</div></div>
+    <div class="cell gw" data-i-title="st_gw_t"><div class="v" id="xTX">0</div><div class="l" data-i="st_tx">Sent</div></div>
     <div class="cell diag"><div class="v" id="xER">0</div><div class="l" data-i="st_err">Errors</div></div>
     <div class="cell pk"><div class="v" id="xPK">0</div><div class="l" data-i="st_pk">Packets</div></div>
     <div class="cell hr"><div class="v" id="xST">0</div><div class="l"><span class="dk-l" data-i="st_heard">Heard</span><span class="mo-l" data-i="st_heard_reg">Heard / Registry</span></div></div>
@@ -1218,8 +1224,8 @@ const S={en:{
   imap_links:"Person to person (licensed amateurs)",imap_links_hint:"This server's own mail server takes mail for CALL@domain into the Maildir below. Only a DMARC pass from an address linked to a callsign goes on air, under that callsign. The IMAP account above is not used.",imap_maildir:"Maildir",imap_domain:"Mail domain",imap_authserv:"Authserv-id",imap_authserv_hint:"The name your mail server writes in Authentication-Results",
   ext_enabled:"Extension Server",ext_sub:"Bidirectional TCP stream for external programs",ext_host:"Listen host",ext_port:"Listen port",
   cfg_path:"Path",status_stopped:"● Stopped",status_running:"● Running",btn_reload:"🔄 Reload",btn_save:"💾 Save",btn_start:"▶ Start",btn_stop:"■ Stop",
-  heard_label:"Last Heard",st_rx:"Received",st_tx:"Sent",st_err:"Errors",st_pk:"Packets",st_heard:"Heard",st_registry:"Registry",st_heard_reg:"Heard / Registry",st_stations:"Stations",st_calls:"Callsigns",st_uptime:"Uptime",st_lifetime:"Lifetime",btn_about:"About",btn_stats:"Stats",
-  about_title:"About APRS-Agent",about_desc:"A multi-extension APRS-IS agent for amateur radio operators.",about_devs:"Developers",about_source:"Source:",about_infra:"Infrastructure",about_infra_detail:"Contabo VPS, EU · Ubuntu 22.04 LTS",about_ai_calls:"AI analysis calls (lifetime):",about_gw:"Gateway:",about_gw_v:"{t} {o} today, {a} ever, {q} {qq} answered",about_gw_one:"operator",about_gw_many:"operators",about_gw_q1:"question",about_gw_qn:"questions",about_gw_link:"see the messages",about_license:"MIT License",about_close:"Close",about_data:"Data",about_privacy:"Privacy notice",about_data_txt:"This page shows packets already broadcast publicly on APRS-IS. Station records (callsign, last position, last heard, comment) are kept until 30 days after the station was last heard; the map, silence detection and propagation analysis depend on knowing when and where a station was heard. After that only the callsign is kept, for the count of stations ever tracked. APRS messages, conversations with the gateway, and silence, propagation and hazard history are kept 14 days. Questions to the gateway are passed to an AI provider to be answered. A station that sends NOLOOKUP to the gateway is left out of other people’s lookups and of the public Messages tab. That tab shows APRS and gateway messages with e-mail addresses and phone numbers masked; e-mail and Telegram bridge traffic is not shown. To ask about your data or have a record removed, write to:",
+  heard_label:"Last Heard",st_rx:"DMWGPT received",st_tx:"DMWGPT sent",st_gw_t:"APRS messages DMWGPT received and sent since the last restart",st_err:"Errors",st_pk:"Packets",st_heard:"Heard",st_registry:"Registry",st_heard_reg:"Heard / Registry",st_stations:"Stations",st_calls:"Callsigns",st_uptime:"Uptime",st_lifetime:"Lifetime",btn_about:"About",btn_stats:"Stats",
+  about_title:"About APRS-Agent",about_desc:"A multi-extension APRS-IS agent for amateur radio operators.",about_devs:"Developers",about_source:"Source:",about_infra:"Infrastructure",about_infra_detail:"Contabo VPS, EU · Ubuntu 22.04 LTS",about_ai_calls:"AI analysis calls (lifetime):",about_gw:"Gateway:",about_gw_v:"{t} {o} today, {a} ever, {q} {qq} answered",about_gw_one:"operator",about_gw_many:"operators",about_gw_q1:"question",about_gw_qn:"questions",about_gw_link:"see the messages",about_license:"MIT License",about_close:"Close",about_data:"Data",about_privacy:"Privacy notice",about_data_txt:"This page shows packets already broadcast publicly on APRS-IS. Station records (callsign, last position, last heard, comment) are kept until 30 days after the station was last heard; the map, silence detection and propagation analysis depend on knowing when and where a station was heard. After that only the callsign is kept, for the count of stations ever tracked. APRS messages, conversations with the gateway, and silence, propagation and hazard history are kept 30 days. Questions to the gateway are passed to an AI provider to be answered. A station that sends NOLOOKUP to the gateway is left out of other people’s lookups and of the public Messages tab. That tab shows APRS and gateway messages with e-mail addresses and phone numbers masked; e-mail and Telegram bridge traffic is not shown. To ask about your data or have a record removed, write to:",
   save_ok:"Config saved.",save_err:"Save failed.",reload_ok:"Config reloaded.",no_callsign:"Enter your callsign first.",
   save_restart_hint:"⚠ The running agent won't see this change until you Stop and Start it again.",
   save_live_applied:"Applied to the running agent, no restart: {x}",save_live_restart:"⚠ Takes effect only after Stop and Start: {x}",save_live_failed:"⚠ Not applied, the previous settings run on: {x}",
@@ -1323,7 +1329,7 @@ const S={en:{
   tab_msg:"Messages",
   msg_h_time:"Time",msg_h_from:"From",msg_h_to:"To",msg_h_chan:"Channel",msg_h_text:"Message",
   msg_empty:"No APRS messages yet — they appear here as they are heard or sent.",
-  stop_failed:"Stop did not take — see the log above",start_refused:"Start refused — an agent is still running",msg_all:"All",msg_rx:"Received",msg_tx:"Sent",msg_search:"Search…",msg_cs_unknown:"Not in the station registry - no position known",ms_ph:"Callsign or locator: TA3HX*, KM38",ms_short:"At least three letters or digits, * for any",ms_none:"No station found",ms_nopos:"no position",leg_window:"Badges: stations heard in the last 24 h · Close up: every station heard, fainter the longer it has been silent (1-10 days half, older faint)",ms_unreadable:"position unreadable",stack_title:"{n} stations on this one point",ms_more:"{n} found, newest {k} shown",ms_loc:"locator - go to square",al_go:"Show on the map",msg_live:"Live feed",msg_kept:"Kept (14 days)",msg_ai:"DMWGPT (14 days)",msg_trunc:"newest {n} shown, search to narrow",msg_fanout:"copied to {n} stations",msg_noans:"acked · no reply",msg_noans_signoff:"A sign-off on its own (73, tnx, QRT): the gateway acknowledged it and does not answer, on purpose",msg_noans_auto:"An automatic reply: the gateway acknowledged it and does not answer, on purpose, so two machines cannot keep answering each other",msg_svc:"DMW services (14 days)",msg_pubnote:"APRS and DMWGPT messages. E-mail addresses and phone numbers are masked; stations that sent NOLOOKUP and the e-mail/Telegram bridges are not shown.",msg_bridges:"Bridge events",brg_note:"Person-to-person bridges: what was carried and what was refused, per UTC day. Recent refusals are kept in memory only, until restart.",brg_h_event:"Event",brg_h_today:"Today",brg_h_30:"30 days",brg_recent:"Recent refusals",brg_h_who:"Who",brg_empty:"No bridge events yet.",
+  stop_failed:"Stop did not take — see the log above",start_refused:"Start refused — an agent is still running",msg_all:"All",msg_rx:"Received",msg_tx:"Sent",msg_search:"Search…",msg_cs_unknown:"Not in the station registry - no position known",ms_ph:"Callsign or locator: TA3HX*, KM38",ms_short:"At least three letters or digits, * for any",ms_none:"No station found",ms_nopos:"no position",leg_window:"Badges: stations heard in the last 24 h · Close up: every station heard, fainter the longer it has been silent (1-10 days half, older faint)",ms_unreadable:"position unreadable",stack_title:"{n} stations on this one point",ms_more:"{n} found, newest {k} shown",ms_loc:"locator - go to square",al_go:"Show on the map",msg_live:"Live feed",msg_kept:"Kept (30 days)",msg_ai:"DMWGPT (30 days)",msg_trunc:"newest {n} shown, search to narrow",msg_older:"Loaded back to {d}. Load older messages",msg_fanout:"copied to {n} stations",msg_noans:"acked · no reply",msg_noans_signoff:"A sign-off on its own (73, tnx, QRT): the gateway acknowledged it and does not answer, on purpose",msg_noans_auto:"An automatic reply: the gateway acknowledged it and does not answer, on purpose, so two machines cannot keep answering each other",msg_svc:"DMW services (30 days)",msg_pubnote:"APRS and DMWGPT messages. E-mail addresses and phone numbers are masked; stations that sent NOLOOKUP and the e-mail/Telegram bridges are not shown.",msg_bridges:"Bridge events",brg_note:"Person-to-person bridges: what was carried and what was refused, per UTC day. Recent refusals are kept in memory only, until restart.",brg_h_event:"Event",brg_h_today:"Today",brg_h_30:"30 days",brg_recent:"Recent refusals",brg_h_who:"Who",brg_empty:"No bridge events yet.",
   pub_home:"Home",pub_default_title:"APRS-Agent",pub_default_sub:"Live worldwide APRS-IS monitoring — station map, regional silence detection, RF propagation",pub_live:"live",
   cap_log:"Raw APRS packets exactly as they arrive from the APRS-IS network, in real time.",
   cap_sta:"Every station heard by this receiver — type, location, frequency and whether it is currently active.",
@@ -1394,8 +1400,8 @@ const S={en:{
   imap_links:"Kişiden kişiye (lisanslı amatörler)",imap_links_hint:"Bu sunucunun kendi posta sunucusu ÇAĞRI@alan adresine gelen postayı aşağıdaki Maildir'e koyar. Yalnızca bir çağrı işaretine bağlı adresten gelen ve DMARC'tan geçen posta, o çağrı işaretiyle yayına çıkar. Yukarıdaki IMAP hesabı kullanılmaz.",imap_maildir:"Maildir",imap_domain:"Posta alan adı",imap_authserv:"Authserv-id",imap_authserv_hint:"Posta sunucunuzun Authentication-Results'a yazdığı ad",
   ext_enabled:"Extension Sunucusu",ext_sub:"Harici programlar için çift yönlü TCP akışı",ext_host:"Dinleme adresi",ext_port:"Dinleme portu",
   cfg_path:"Dosya yolu",status_stopped:"● Durduruldu",status_running:"● Çalışıyor",btn_reload:"🔄 Yenile",btn_save:"💾 Kaydet",btn_start:"▶ Başlat",btn_stop:"■ Durdur",
-  heard_label:"Son Duyulan",st_rx:"Alınan",st_tx:"Gönderilen",st_err:"Hata",st_pk:"Paket",st_heard:"Duyulan",st_registry:"Kayıtlı",st_heard_reg:"Duyulan / Kayıtlı",st_stations:"İstasyon",st_calls:"Çağrı İşareti",st_uptime:"Süre",st_lifetime:"Toplam Süre",btn_about:"Hakkında",btn_stats:"İstatistik",
-  about_title:"APRS-Agent Hakkında",about_desc:"Amatör radyo operatörleri için çok eklentili bir APRS-IS ajanı.",about_devs:"Geliştiriciler",about_source:"Kaynak:",about_infra:"Altyapı",about_infra_detail:"Contabo VPS, AB · Ubuntu 22.04 LTS",about_ai_calls:"AI analiz çağrısı (toplam):",about_gw:"Geçit:",about_gw_v:"bugün {t} operatör, toplam {a}, {q} soru yanıtlandı",about_gw_one:"operatör",about_gw_many:"operatör",about_gw_q1:"soru",about_gw_qn:"soru",about_gw_link:"mesajlara bak",about_license:"MIT Lisansı",about_close:"Kapat",about_data:"Veri",about_privacy:"Gizlilik bildirimi",about_data_txt:"Bu sayfa, APRS-IS’te zaten herkese açık yayınlanmış paketleri gösterir. İstasyon kayıtları (çağrı işareti, son konum, son duyulma, yorum) istasyon son duyulduktan 30 gün sonrasına kadar tutulur; harita, sessizlik tespiti ve propagasyon analizi bir istasyonun ne zaman ve nerede duyulduğunu bilmeye dayanır. Sonrasında yalnız çağrı işareti, izlenmiş istasyon sayısı için tutulur. APRS mesajları, geçitle yapılan yazışmalar ve sessizlik, propagasyon ve tehlike geçmişi 14 gün tutulur. Geçide sorulan sorular cevaplanmak için bir yapay zekâ sağlayıcısına iletilir. Geçide NOLOOKUP gönderen istasyon başkalarının sorgularında ve herkese açık Mesajlar sekmesinde gösterilmez. Bu sekme APRS ve geçit mesajlarını e-posta adresleri ve telefon numaraları maskelenmiş olarak gösterir; e-posta ve Telegram köprü trafiği gösterilmez. Verilerinizle ilgili soru veya kayıt silme talebi için:",
+  heard_label:"Son Duyulan",st_rx:"DMWGPT gelen",st_tx:"DMWGPT giden",st_gw_t:"DMWGPT'nin son yeniden başlatmadan beri aldığı ve gönderdiği APRS mesajları",st_err:"Hata",st_pk:"Paket",st_heard:"Duyulan",st_registry:"Kayıtlı",st_heard_reg:"Duyulan / Kayıtlı",st_stations:"İstasyon",st_calls:"Çağrı İşareti",st_uptime:"Süre",st_lifetime:"Toplam Süre",btn_about:"Hakkında",btn_stats:"İstatistik",
+  about_title:"APRS-Agent Hakkında",about_desc:"Amatör radyo operatörleri için çok eklentili bir APRS-IS ajanı.",about_devs:"Geliştiriciler",about_source:"Kaynak:",about_infra:"Altyapı",about_infra_detail:"Contabo VPS, AB · Ubuntu 22.04 LTS",about_ai_calls:"AI analiz çağrısı (toplam):",about_gw:"Geçit:",about_gw_v:"bugün {t} operatör, toplam {a}, {q} soru yanıtlandı",about_gw_one:"operatör",about_gw_many:"operatör",about_gw_q1:"soru",about_gw_qn:"soru",about_gw_link:"mesajlara bak",about_license:"MIT Lisansı",about_close:"Kapat",about_data:"Veri",about_privacy:"Gizlilik bildirimi",about_data_txt:"Bu sayfa, APRS-IS’te zaten herkese açık yayınlanmış paketleri gösterir. İstasyon kayıtları (çağrı işareti, son konum, son duyulma, yorum) istasyon son duyulduktan 30 gün sonrasına kadar tutulur; harita, sessizlik tespiti ve propagasyon analizi bir istasyonun ne zaman ve nerede duyulduğunu bilmeye dayanır. Sonrasında yalnız çağrı işareti, izlenmiş istasyon sayısı için tutulur. APRS mesajları, geçitle yapılan yazışmalar ve sessizlik, propagasyon ve tehlike geçmişi 30 gün tutulur. Geçide sorulan sorular cevaplanmak için bir yapay zekâ sağlayıcısına iletilir. Geçide NOLOOKUP gönderen istasyon başkalarının sorgularında ve herkese açık Mesajlar sekmesinde gösterilmez. Bu sekme APRS ve geçit mesajlarını e-posta adresleri ve telefon numaraları maskelenmiş olarak gösterir; e-posta ve Telegram köprü trafiği gösterilmez. Verilerinizle ilgili soru veya kayıt silme talebi için:",
   save_ok:"Ayarlar kaydedildi.",save_err:"Kaydetme başarısız.",reload_ok:"Ayarlar yeniden yüklendi.",no_callsign:"Çağrı işaretinizi girin.",
   save_restart_hint:"⚠ Çalışan ajan bu değişikliği görmeyecek — Durdur'a basıp tekrar Başlat'a basmanız gerekir.",
   save_live_applied:"Çalışan ajana uygulandı, yeniden başlatmadan: {x}",save_live_restart:"⚠ Yalnızca Durdur ve Başlat'tan sonra geçerli olur: {x}",save_live_failed:"⚠ Uygulanamadı, önceki ayar çalışıyor: {x}",
@@ -1500,7 +1506,7 @@ const S={en:{
   tab_msg:"Mesajlar",
   msg_h_time:"Saat",msg_h_from:"Gönderen",msg_h_to:"Alıcı",msg_h_chan:"Kanal",msg_h_text:"Mesaj",
   msg_empty:"Henüz APRS mesajı yok — duyulan ve gönderilen mesajlar burada görünür.",
-  stop_failed:"Durdurma gerçekleşmedi — yukarıdaki loga bakın",start_refused:"Başlatma reddedildi — bir ajan hâlâ çalışıyor",msg_all:"Tümü",msg_rx:"Alınan",msg_tx:"Gönderilen",msg_search:"Ara…",msg_cs_unknown:"İstasyon kaydında yok - konumu bilinmiyor",ms_ph:"Çağrı işareti veya locator: TA3HX*, KM38",ms_short:"En az üç harf veya rakam, * herhangi",ms_none:"İstasyon bulunamadı",ms_nopos:"konum yok",leg_window:"Rozetler: son 24 saatte duyulan istasyonlar · Yakında: duyulan her istasyon; ne kadar uzun sustuysa o kadar soluk (1-10 gün yarı, daha eskisi soluk)",ms_unreadable:"konum okunamadı",stack_title:"Bu tek noktada {n} istasyon",ms_more:"{n} bulundu, en yeni {k} gösteriliyor",ms_loc:"locator - kareye git",al_go:"Haritada göster",msg_live:"Canlı akış",msg_kept:"Saklanan (14 gün)",msg_ai:"DMWGPT (14 gün)",msg_trunc:"en yeni {n} gösteriliyor, daraltmak için arayın",msg_fanout:"{n} istasyona kopyalandı",msg_noans:"ack'lendi · cevapsız",msg_noans_signoff:"Tek başına vedalaşma (73, tnx, QRT): ağ geçidi alındı onayı (ack) gönderdi, kasıtlı olarak cevap vermez",msg_noans_auto:"Otomatik yanıt: ağ geçidi alındı onayı (ack) gönderdi, iki makine birbirine cevap verip durmasın diye kasıtlı olarak cevap vermez",msg_svc:"DMW servisleri (14 gün)",msg_pubnote:"APRS ve DMWGPT mesajları. E-posta adresleri ve telefon numaraları maskelenir; NOLOOKUP gönderen istasyonlar ve e-posta/Telegram köprüleri gösterilmez.",msg_bridges:"Köprü olayları",brg_note:"Kişiden kişiye köprüler: iletilen ve reddedilen, UTC günü başına. Son retler yalnızca bellekte tutulur, yeniden başlatınca silinir.",brg_h_event:"Olay",brg_h_today:"Bugün",brg_h_30:"30 gün",brg_recent:"Son retler",brg_h_who:"Kim",brg_empty:"Henüz köprü olayı yok.",
+  stop_failed:"Durdurma gerçekleşmedi — yukarıdaki loga bakın",start_refused:"Başlatma reddedildi — bir ajan hâlâ çalışıyor",msg_all:"Tümü",msg_rx:"Alınan",msg_tx:"Gönderilen",msg_search:"Ara…",msg_cs_unknown:"İstasyon kaydında yok - konumu bilinmiyor",ms_ph:"Çağrı işareti veya locator: TA3HX*, KM38",ms_short:"En az üç harf veya rakam, * herhangi",ms_none:"İstasyon bulunamadı",ms_nopos:"konum yok",leg_window:"Rozetler: son 24 saatte duyulan istasyonlar · Yakında: duyulan her istasyon; ne kadar uzun sustuysa o kadar soluk (1-10 gün yarı, daha eskisi soluk)",ms_unreadable:"konum okunamadı",stack_title:"Bu tek noktada {n} istasyon",ms_more:"{n} bulundu, en yeni {k} gösteriliyor",ms_loc:"locator - kareye git",al_go:"Haritada göster",msg_live:"Canlı akış",msg_kept:"Saklanan (30 gün)",msg_ai:"DMWGPT (30 gün)",msg_trunc:"en yeni {n} gösteriliyor, daraltmak için arayın",msg_older:"{d} tarihine kadar yüklendi. Daha eski mesajları yükle",msg_fanout:"{n} istasyona kopyalandı",msg_noans:"ack'lendi · cevapsız",msg_noans_signoff:"Tek başına vedalaşma (73, tnx, QRT): ağ geçidi alındı onayı (ack) gönderdi, kasıtlı olarak cevap vermez",msg_noans_auto:"Otomatik yanıt: ağ geçidi alındı onayı (ack) gönderdi, iki makine birbirine cevap verip durmasın diye kasıtlı olarak cevap vermez",msg_svc:"DMW servisleri (30 gün)",msg_pubnote:"APRS ve DMWGPT mesajları. E-posta adresleri ve telefon numaraları maskelenir; NOLOOKUP gönderen istasyonlar ve e-posta/Telegram köprüleri gösterilmez.",msg_bridges:"Köprü olayları",brg_note:"Kişiden kişiye köprüler: iletilen ve reddedilen, UTC günü başına. Son retler yalnızca bellekte tutulur, yeniden başlatınca silinir.",brg_h_event:"Olay",brg_h_today:"Bugün",brg_h_30:"30 gün",brg_recent:"Son retler",brg_h_who:"Kim",brg_empty:"Henüz köprü olayı yok.",
   pub_home:"Ana sayfa",pub_default_title:"APRS-Agent",pub_default_sub:"Dünya çapında canlı APRS-IS izleme — istasyon haritası, bölgesel sessizlik tespiti, RF yayılımı",pub_live:"canlı",
   cap_log:"APRS-IS ağından geldiği anda, ham APRS paketleri.",
   cap_sta:"Bu alıcının duyduğu tüm istasyonlar — tür, konum, frekans ve şu an aktif olup olmadıkları.",
@@ -1555,6 +1561,7 @@ function applyLang(){
   // <select data-i-opt="prefix"> — each <option> translated as prefix_<value>
   // (empty value → prefix_all). Was declared but never wired up: the
   // Stations tab's Type/Status filters stayed in English under TR.
+  document.querySelectorAll('[data-i-title]').forEach(el=>{el.title=t(el.getAttribute('data-i-title'))});
   document.querySelectorAll('[data-i-opt]').forEach(sel=>{
     const prefix=sel.getAttribute('data-i-opt');
     for(const opt of sel.options){
@@ -2388,10 +2395,12 @@ function msgMerge(base,add){
   out.sort((a,b)=>a.ts-b.ts);return out;
 }
 let msgFor='';
+// How far back the open view reaches, and whether older rows are stored
+let msgBack={oldest:0,more:false};
 async function fetchMsgs(inc){
   // "Live feed" is the 400-entry ring: twelve minutes of world traffic, gone
   // on restart. "Kept" is the stored history - the gateway's own conversation
-  // and anything matching the station filter, fourteen days (F-2026-12-05-08:
+  // and anything matching the station filter, thirty days (F-2026-12-05-08:
   // until v3.3.44 it was the newest 2000 rows, about 36 hours).
   const src=msgSrc();
   const kept=src==='kept',brg=src==='bridges';
@@ -2407,7 +2416,7 @@ async function fetchMsgs(inc){
   try{
     if(!kept&&!svc&&!ai){const r=await api('GET','/api/messages');
       msgData=r.msgs||[];msgFor=src;msgLoaded=true;renderMsgs();return}
-    // A refresh asks only for what is new - fourteen days is ~15,000 rows.
+    // A refresh asks only for what is new - a read is up to 20,000 rows.
     // It reaches back one fan-out window (30 min), so a net's check-in that
     // was still being copied comes back with its final count.
     const more=inc===true&&msgFor===src&&msgData.length>0;
@@ -2419,8 +2428,27 @@ async function fetchMsgs(inc){
     const rs=await Promise.all(qs.map(q=>api('GET','/api/messages?kept=1&limit=20000'+q+since)));
     if(msgSrc()!==src)return;                 // switched view meanwhile
     let got=[];for(const r of rs)got=got.concat(r.msgs||[]);
-    msgData=msgMerge(more?msgData:[],got);msgFor=src;msgLoaded=true;renderMsgs();
+    msgData=msgMerge(more?msgData:[],got);msgFor=src;msgLoaded=true;
+    // The first read is the view's own; DMWGPT's, asked for by name, always
+    // reaches further back and would hide the gap.
+    if(!more)msgBack={oldest:rs[0].oldest||0,more:!!rs[0].more};
+    renderMsgs();
   }catch(e){quiet(e)}
+}
+async function fetchOlder(){
+  const src=msgSrc(),b=$('msg-older');
+  if(msgFor!==src||!msgBack.more)return;
+  const q=src==='svc'?'&services=1':src==='ai'?'&channel=AI':'';
+  b.disabled=true;
+  try{
+    const r=await api('GET','/api/messages?kept=1&limit=20000'+q+'&before='+msgBack.oldest);
+    if(msgSrc()!==src)return;
+    // Rows of one second fill a whole read only in theory; never ask twice
+    const same=(r.oldest||0)>=msgBack.oldest;
+    msgData=msgMerge(msgData,r.msgs||[]);
+    msgBack={oldest:r.oldest||msgBack.oldest,more:!!r.more&&!same};
+    renderMsgs();
+  }catch(e){quiet(e)}finally{b.disabled=false}
 }
 function esc(s){const d=document.createElement('div');d.textContent=s==null?'':s;return d.innerHTML}
 // esc() serialises a TEXT NODE, so it escapes & < > and deliberately leaves
@@ -2486,12 +2514,15 @@ function renderMsgs(){
     if(fs&&!(m.from+' '+m.to+' '+m.text).toUpperCase().includes(fs))return false;
     return true;
   });
-  // Fourteen days is ~15,000 rows; drawing them all on every refresh costs
+  // Up to 20,000 rows a read; drawing them all on every refresh costs
   // more than anyone reads. The newest are drawn, the search covers all.
   const show=rows.length>MSG_RENDER_MAX?rows.slice(-MSG_RENDER_MAX):rows;
   $('msg-cnt').textContent=rows.length+' / '+msgData.length
     +(show.length<rows.length?' · '+t('msg_trunc').replace('{n}',show.length):'');
   $('msg-empty').hidden=msgData.length>0;
+  const ob=$('msg-older');
+  ob.hidden=msgSrc()==='live'||msgFor!==msgSrc()||!msgBack.more;
+  if(!ob.hidden)ob.textContent=t('msg_older').replace('{d}',new Date(msgBack.oldest*1000).toLocaleDateString(lang==='tr'?'tr-TR':'en-GB',{day:'numeric',month:'long'}));
   const b=$('msg-body');b.innerHTML='';
   // newest first
   for(const m of show.slice().reverse()){
