@@ -44,7 +44,7 @@ jobs:
         run: |
           get() { curl -fsS --retry 3 --retry-delay 10 --max-time 20 "$1"; }
           bad=0
-          for s in coax contacts repeaters sinav; do
+          for s in coax contacts repeaters sinav exam; do
             get "https://$s.aprsagent.com/" | grep -qi '</html>' \
               && echo "ok: $s" || { echo "::error::$s did not answer"; bad=1; }
           done
