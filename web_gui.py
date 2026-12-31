@@ -38,6 +38,7 @@ from aiohttp import WSCloseCode, web
 
 import config as cfg_module
 import aprs_connection
+import call_country
 import cell_places
 import silence_reading
 import silence_trial
@@ -930,6 +931,8 @@ class AgentManager:
                 station_db_module.load_meta(self._sta_db_path, "uptime_total", "0"))
         except (ValueError, TypeError):
             self._uptime_base = 0.0
+        self._countries: dict = {}      # /api/counters, see call_country
+        self._countries_at = 0.0
         # Lifetime AI analysis call counter (silence + propagation + station
         # AI — the auto-triggered calls that eat the provider quota; the AI
         # Gateway's user-triggered RF replies are its own concern). Persisted
@@ -3405,6 +3408,25 @@ async def leaflet_asset(request: web.Request) -> web.Response:
                         headers={**_IMMUTABLE, "Vary": "Accept-Encoding"})
 
 
+@routes.get(r"/flags/{cc:[a-z]{2}}.webp")
+async def flag_image(request: web.Request) -> web.Response:
+    """Country flags (flag-icons, MIT), 96x72."""
+    img = _STATIC_DIR / "flags" / f"{request.match_info['cc']}.webp"
+    if img.exists():
+        return web.FileResponse(img, headers={"Cache-Control": "public, max-age=2592000",
+                                              "Content-Type": "image/webp"})
+    raise web.HTTPNotFound()
+
+
+@routes.get("/call_country.json")
+async def call_country_table(request: web.Request) -> web.Response:
+    """Callsign prefix -> licensing country, for the page's flags."""
+    table = _STATIC_DIR / call_country.FILE
+    if table.exists():
+        return web.FileResponse(table, headers=_REVALIDATE)
+    raise web.HTTPNotFound()
+
+
 # ── What crawlers read on the public page ───────────────────────────────────
 # Public app only: the admin page is nobody's to index.
 
@@ -4653,7 +4675,15 @@ async def counters(request: web.Request) -> web.Response:
     # then) and "registry" is the stations on record now (F-2026-12-03-04).
     db = getattr(mgr, "_station_db", None)
     registry = db.count() if db is not None else None
+    # Walks the last hour's rows, so off the loop and at most once a minute
+    if db is not None and time.time() - mgr._countries_at > 60:
+        mgr._countries_at = time.time()
+        await _slim_ready(db)
+        mgr._countries = await asyncio.get_running_loop().run_in_executor(
+            None, lambda: call_country.tally(db._slim_rows(), time.time() - 3600))
     return web.json_response({
+        # Countries whose licensed stations were heard in the last hour
+        "countries":     mgr._countries,
         "running":       s["running"],
         "stations":      db.count_ever() if db is not None else None,
         "registry":      registry,
@@ -6292,6 +6322,8 @@ def _build_public_app(mgr: "AgentManager") -> web.Application:
         web.get("/icon-{size}.png", pwa_icon),
         web.get("/favicon.ico", favicon),
         web.get("/logo.svg", logo_svg),
+        web.get(r"/flags/{cc:[a-z]{2}}.webp", flag_image),
+        web.get("/call_country.json", call_country_table),
         web.get(r"/{name:leaflet-1\.9\.4\.(?:js|css)}", leaflet_asset),
         web.get("/robots.txt", public_robots),
         web.get("/sitemap.xml", public_sitemap),

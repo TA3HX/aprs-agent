@@ -24,7 +24,7 @@ _STATIC = sorted(
     (str(p), 'static') for p in (ROOT / 'static').iterdir()
     if p.is_file() and p.suffix.lower() in
        ('.html', '.js', '.json', '.png', '.svg', '.ico', '.css', '.webp')
-)
+) + [(str(ROOT / 'static' / 'flags'), 'static/flags')]
 
 # ── Common hidden imports needed by the extensions ───────────────────────────
 _hidden = [

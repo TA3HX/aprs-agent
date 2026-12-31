@@ -914,6 +914,8 @@ aprs-agent/
 ├── static/
 │   ├── index.html               # Web GUI frontend (HTML/CSS/JS)
 │   ├── cell_places.tsv          # City per square, from GeoNames (CC BY 4.0)
+│   ├── call_country.json        # Callsign prefix -> licensing country (ITU series)
+│   ├── flags/                   # Country flags, from flag-icons (MIT)
 │   ├── manifest.json            # PWA install manifest
 │   ├── sw.js                    # Service worker: kill switch only (unregisters itself; no caching)
 │   ├── icon-192.png             # PWA icon 192 px

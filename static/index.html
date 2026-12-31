@@ -278,6 +278,8 @@ body.j-side.al-open .map-hint{left:330px}
 .alert-row:hover .alert-cell{text-decoration:underline}
 .alert-row:last-child{border-bottom:none}
 .alert-cell{font-weight:600}
+.flag{width:20px;height:15px;object-fit:cover;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.18);vertical-align:-2px;margin-right:6px}
+.s-cc{width:26px}.s-cc .flag{margin:0}
 .cell-code{font-size:.85em;font-weight:400;opacity:.7;font-family:Consolas,monospace}
 .alert-ai{color:#8ff0a4}
 /* Stations still off the air after an alert — triage order, longest first */
@@ -979,6 +981,7 @@ body.public .sb-toggle{display:none!important}
         <thead>
           <tr>
             <th data-i="sta_h_call">Callsign</th>
+            <th></th>
             <th data-i="sta_h_type">Type</th>
             <th data-i="sta_h_loc">Location</th>
             <th data-i="sta_h_org">Organization</th>
@@ -1338,7 +1341,7 @@ const S={en:{
   pub_port_hint:"Read-only Live Log / Stations / Map page on this port — no settings, no start/stop. 0 = off. Only this port is safe to expose to the internet.",
   sta_h_call:"Callsign",sta_h_type:"Type",sta_h_loc:"Location",sta_h_org:"Organization",sta_h_freq:"Freq (MHz)",sta_h_status:"Status",sta_h_seen:"Last Heard",
   sta_empty:"No stations heard yet — start the agent to begin receiving.",
-  sd_page:"Station page",sd_source:"Source",sd_first:"First seen",sd_packets:"Packets",sd_last:"Last packet",sd_aprs_live:"APRS live",sd_db_only:"DB only",sd_both:"APRS + DB",
+  sd_page:"Station page",lic:"Licence",sd_source:"Source",sd_first:"First seen",sd_packets:"Packets",sd_last:"Last packet",sd_aprs_live:"APRS live",sd_db_only:"DB only",sd_both:"APRS + DB",
   sta_online:"Online",sta_offline:"Offline",sta_db_only:"DB only",sta_unknown:"—",
   sta_ftype_all:"All Types",sta_ftype_repeater:"🔁 Repeater",sta_ftype_weather:"🌤 Weather",sta_ftype_digi:"📡 Digi",sta_ftype_igate:"🛰 IGate",sta_ftype_mobile:"🚗 Mobile",sta_ftype_echolink:"🔗 EchoLink",sta_ftype_unknown:"❓ Unknown",
   sta_fonline_all:"All Status",sta_fonline_on:"🟢 Online",sta_fonline_off:"🔴 Offline",sta_fonline_db:"⬜ DB Only",
@@ -1515,7 +1518,7 @@ const S={en:{
   pub_port_hint:"Bu portta salt-okunur Canlı Log / İstasyonlar / Harita sayfası sunulur — ayar ve başlat/durdur yoktur. 0 = kapalı. İnternete yalnızca bu portu açın.",
   sta_h_call:"Çağrı İşareti",sta_h_type:"Tür",sta_h_loc:"Konum",sta_h_org:"Dernek/Kuruluş",sta_h_freq:"Frek (MHz)",sta_h_status:"Durum",sta_h_seen:"Son Görülme",
   sta_empty:"Henüz istasyon duyulmadı — almaya başlamak için ajanı çalıştırın.",
-  sd_page:"İstasyon sayfası",sd_source:"Kaynak",sd_first:"İlk görülme",sd_packets:"Paket",sd_last:"Son paket",sd_aprs_live:"APRS canlı",sd_db_only:"Yalnızca DB",sd_both:"APRS + DB",
+  sd_page:"İstasyon sayfası",lic:"Lisans",sd_source:"Kaynak",sd_first:"İlk görülme",sd_packets:"Paket",sd_last:"Son paket",sd_aprs_live:"APRS canlı",sd_db_only:"Yalnızca DB",sd_both:"APRS + DB",
   sta_online:"Çevrimiçi",sta_offline:"Çevrimdışı",sta_db_only:"Yalnızca DB",sta_unknown:"—",
   sta_ftype_all:"Tüm Türler",sta_ftype_repeater:"🔁 Röle",sta_ftype_weather:"🌤 Hava İstasyonu",sta_ftype_digi:"📡 Digi",sta_ftype_igate:"🛰 IGate",sta_ftype_mobile:"🚗 Mobil",sta_ftype_echolink:"🔗 EchoLink",sta_ftype_unknown:"❓ Bilinmiyor",
   sta_fonline_all:"Tüm Durumlar",sta_fonline_on:"🟢 Çevrimiçi",sta_fonline_off:"🔴 Çevrimdışı",sta_fonline_db:"⬜ Yalnızca DB",
@@ -2074,6 +2077,8 @@ function mapPopup(r){
        +'<a class="cs-ext" href="https://aprs.fi/info/a/'+encodeURIComponent(cs)
        +'" target="_blank" rel="noopener noreferrer" title="aprs.fi">↗</a>';
   if(r.self_beacon)h+=' <span style="color:#f5c211">&#9733; '+t('own_station')+'</span>';
+  const _cc=callCC(cs);
+  if(_cc)h+='<br>'+flagImg(_cc)+t('lic')+': '+esc(regName(_cc));
   h+='<br>'+r.type;
   if(r.quake_obj&&r.quake_mag!=null)h+=' &middot; M'+esc(String(r.quake_mag));
   if(loc)h+=' &middot; '+loc;
@@ -2683,9 +2688,25 @@ function placeTxt(p){
   let cc=p[1];try{cc=new Intl.DisplayNames([lang],{type:'region'}).of(p[1])||cc}catch(e){}
   return t(p[2]?'pl_near':'pl_area').replace('{k}',p[2]).replace('{cc}',()=>cc).replace('{c}',()=>p[0]);
 }
+// Flags sit beside a country already named, or carry its name as their title.
+function regName(cc){try{return new Intl.DisplayNames([lang],{type:'region'}).of(cc)||cc}catch(e){return cc}}
+function flagImg(cc,tip){
+  return /^[A-Z]{2}$/.test(cc||'')?'<img class="flag" src="/flags/'+cc.toLowerCase()+'.webp" width="20" height="15" loading="lazy" '
+    +(tip?'alt="'+escA(cc)+'" title="'+escA(tip)+'"':'alt=""')+'>':'';
+}
+// The country that issued the licence, not where the station is.
+let ccTable=null;
+fetch('/call_country.json').then(r=>r.ok?r.json():null).then(j=>{ccTable=j}).catch(quiet);
+function callCC(cs){
+  const b=String(cs||'').toUpperCase().split('-')[0];
+  if(!ccTable||!/^[A-Z0-9]{1,2}[0-9][A-Z]{1,4}$/.test(b))return'';
+  for(let n=4;n;n--){if(b.slice(0,n) in ccTable)return ccTable[b.slice(0,n)]}
+  return'';
+}
+function callFlag(cs){const c=callCC(cs);return c?flagImg(c,t('lic')+': '+regName(c)):''}
 function cellHtml(cell,p){
   const n=placeTxt(p);
-  return n?esc(n)+' <span class="cell-code">'+esc(cell)+'</span>':esc(cell);
+  return n?flagImg(p[1])+esc(n)+' <span class="cell-code">'+esc(cell)+'</span>':esc(cell);
 }
 // silence_reading.py's kinds: sign and colour. Red only for the one that
 // several receivers stand behind.
@@ -3697,7 +3718,7 @@ function renderStations(){
     // derived from beacon text, and on a worldwide feed that is the open
     // internet. It goes through esc() without exception.
     tr.innerHTML=
-      '<td class="s-call">'+aprsSym(r)+' '+esc(r.callsign)+'</td>'+
+      '<td class="s-call">'+aprsSym(r)+' '+esc(r.callsign)+'</td><td class="s-cc">'+callFlag(r.callsign)+'</td>'+
       '<td>'+esc(r.type)+'</td>'+
       '<td class="s-loc" title="'+escA(loc)+'">'+esc(loc)+'</td>'+
       '<td class="s-org">'+esc(r.ai_org||'')+'</td>'+
@@ -3738,6 +3759,7 @@ async function showDetail(r){
   if(r.wx_temp_c!==null&&r.wx_temp_c!==undefined)html+=row('Temp',r.wx_temp_c+'°C'+(r.wx_humidity?' / '+r.wx_humidity+'% RH':''));
   if(r.wx_pressure_mb)html+=row('Pressure',r.wx_pressure_mb+' mb');
   html+='<hr>';
+  {const c=callCC(r.callsign);if(c)html+='<div class="row"><span class="lbl">'+t('lic')+'</span><span class="val">'+flagImg(c)+esc(regName(c))+'</span></div>'}
   html+=row(t('sd_source'),srcLabel);
   html+=row(t('sd_first'),r.first_seen?(fmtClock(r.first_seen)+' ('+t('tz_local')+')'):'—');
   html+=row(t('sd_packets'),r.packet_count||0);
